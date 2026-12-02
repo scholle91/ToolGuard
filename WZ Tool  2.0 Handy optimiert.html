@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Werkzeugwagen Bestandskontrolle – Infineon M6</title>
+<style>
+  /* ── 1. Variablen & Reset ─────────────────────────────────────────── */
+  :root {
+    --ifx-blue:#003C72; --ifx-blue-mid:#0A5FA8; --ifx-red:#C8002A;
+    --ifx-gray1:#F2F4F7; --ifx-gray2:#DDE1EA; --ifx-gray3:#A8B2C8;
+    --ifx-gray4:#5A6680; --ifx-gray5:#1E2D4A;
+    --bg:var(--ifx-gray1); --surface:#fff; --surface2:#EDF0F6;
+    --border:var(--ifx-gray2); --danger:var(--ifx-red); --success:#007B40;
+    --warn:#E8890A; --warn-dark:#c46d00;
+    --text:var(--ifx-gray5); --text-muted:var(--ifx-gray4); --text-dim:var(--ifx-gray3);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI','Source Sans 3',Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  .hidden{display:none!important;}
+  /* ── 2. Header ────────────────────────────────────────────────────── */
+  header{background:#fff;border-bottom:3px solid var(--ifx-red);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:90px;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(0,113,197,0.15);}
+  .header-brand{display:flex;align-items:center;}
+  .ifx-logo-svg{height:64px;width:auto;flex-shrink:0;}
+  .header-divider{width:1px;height:50px;background:rgba(0,113,197,0.2);margin:0 1rem;}
+  .m6-badge{background:var(--ifx-blue);color:#fff;font-weight:700;font-size:1.2rem;letter-spacing:0.08em;padding:7px 20px;border-radius:4px;text-transform:uppercase;}
+  .header-title{color:var(--ifx-gray4);font-size:1.05rem;margin-left:1rem;}
+  .header-stats{display:flex;gap:1rem;align-items:center;}
+  .stat-pill{font-size:0.82rem;font-weight:600;letter-spacing:0.03em;padding:5px 14px;border-radius:4px;background:rgba(0,113,197,0.08);border:1px solid rgba(0,113,197,0.2);color:var(--ifx-blue);text-transform:uppercase;}
+  .stat-pill.danger{background:rgba(226,0,26,0.08);border-color:rgba(226,0,26,0.3);color:var(--ifx-red);}
+  .stat-pill.ok{background:rgba(0,123,64,0.08);border-color:rgba(0,123,64,0.3);color:var(--success);}
+  .user-pill{display:flex;align-items:center;gap:8px;background:rgba(0,113,197,0.08);border:1px solid rgba(0,113,197,0.2);border-radius:4px;padding:4px 12px;cursor:pointer;font-size:0.82rem;color:var(--ifx-blue);}
+  .user-pill:hover{background:rgba(0,113,197,0.15);}
+  .user-avatar{width:22px;height:22px;background:var(--ifx-blue);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#fff;}
+  .demo-badge{font-size:0.72rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;padding:4px 10px;border-radius:4px;background:rgba(232,137,10,0.12);border:1px solid rgba(232,137,10,0.45);color:#8a5200;white-space:nowrap;}
+  .demo-reset{font-size:0.72rem;font-weight:700;padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text-muted);cursor:pointer;white-space:nowrap;}
+  .demo-reset:hover{border-color:var(--ifx-red);color:var(--ifx-red);}
+  /* ── 3. Layout & Seitenleiste ─────────────────────────────────────── */
+  .app{display:flex;height:calc(100vh - 90px);}
+  .sidebar{width:280px;flex-shrink:0;background:var(--ifx-blue);overflow-y:auto;display:flex;flex-direction:column;}
+  .sidebar-header{padding:1rem 1.25rem 0.75rem;border-bottom:1px solid rgba(255,255,255,0.1);font-weight:700;font-size:0.72rem;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.5);}
+  .sidebar-section{padding:0 1.25rem;font-size:0.7rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.35);}
+  .sb-toggle{cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px;padding:0.6rem 1.25rem;border-top:1px solid rgba(255,255,255,0.1);}
+  .sb-toggle:hover{color:rgba(255,255,255,0.7);background:rgba(255,255,255,0.05);}
+  .sb-chev{font-size:0.65rem;transition:transform 0.2s;}
+  .sb-chev.open{transform:rotate(90deg);}
+  .search-box{padding:0.15rem 1rem 0.3rem;border-bottom:1px solid rgba(255,255,255,0.1);}
+  .search-box input{width:100%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:7px 12px;border-radius:6px;font-size:0.85rem;font-family:inherit;outline:none;}
+  .search-box input::placeholder{color:rgba(255,255,255,0.4);}
+  .wagen-list{flex:1;padding:0.5rem 0;}
+  #wagen-list{flex:none;max-height:45vh;overflow-y:auto;}
+  .kemas-list{flex:none;padding:0.25rem 0 0.75rem;}
+  .wagen-item{display:flex;align-items:center;justify-content:space-between;padding:0.55rem 1.25rem;cursor:pointer;transition:background 0.15s;border-left:3px solid transparent;}
+  .wagen-item:hover{background:rgba(255,255,255,0.1);}
+  .wagen-item.active{background:rgba(200,0,42,0.25);border-left-color:var(--ifx-red);}
+  .wagen-name{font-weight:600;font-size:0.88rem;color:rgba(255,255,255,0.9);}
+  .wagen-name.nav-home{color:#fff;font-weight:700;}
+  .wagen-name.nav-global{color:#ffb3bf;font-weight:700;}
+  .wagen-name.nav-kosten{color:#ffd080;font-weight:700;}
+  .wagen-name.strong{font-weight:700;}
+  .wagen-badge{font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:3px;letter-spacing:0.04em;}
+  .badge-clean{background:rgba(0,180,90,0.25);color:#6dffa8;border:1px solid rgba(0,180,90,0.3);}
+  .badge-missing{background:rgba(200,0,42,0.3);color:#ffb3bf;border:1px solid rgba(200,0,42,0.4);}
+  .badge-group{display:flex;gap:4px;}
+  .kemas-loc{display:block;font-size:0.7rem;font-weight:400;letter-spacing:0.03em;color:rgba(255,255,255,0.55);margin-top:1px;}
+  .kemas-tag{font-size:0.62rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:1px 6px;border-radius:3px;background:rgba(255,165,0,0.2);color:#FFB84D;margin-left:6px;vertical-align:middle;}
+  .kemas-tag.on-light{background:rgba(232,137,10,0.2);color:#8a5200;}
+  .main{flex:1;overflow-y:auto;padding:1.5rem 2rem;background:var(--ifx-gray1);}
+  .watermark{position:fixed;right:1.5rem;bottom:1rem;opacity:0.06;pointer-events:none;z-index:0;}
+  .watermark img{height:120px;width:auto;}
+  /* ── 4. Titel, Fortschritt, Filter ────────────────────────────────── */
+  .wagen-title{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;}
+  .wagen-title h1{font-weight:800;font-size:2rem;letter-spacing:0.04em;text-transform:uppercase;}
+  .wagen-title h1 span{color:var(--ifx-blue);}
+  .wagen-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+  .wagen-actions{display:flex;gap:8px;}
+  .kasten-sub{font-size:0.9rem;font-weight:600;color:var(--text-muted);text-transform:none;letter-spacing:0;}
+  .kasten-loc{margin-top:6px;text-transform:none;letter-spacing:0;}
+  .progress-block{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+  .progress-label{font-size:0.78rem;color:var(--text-muted);font-weight:500;letter-spacing:0.05em;text-transform:uppercase;}
+  .progress-bar-wrap{width:200px;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+  .progress-bar-fill{height:100%;border-radius:4px;transition:width 0.4s ease;background:linear-gradient(90deg,#007B40,#00A855);}
+  .progress-pct{font-weight:700;font-size:1.1rem;}
+  .pct-ok{color:#007B40;} .pct-warn{color:var(--warn);} .pct-bad{color:#C8002A;}
+  .hoffmann-link{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:0.75rem;font-weight:600;color:var(--ifx-blue-mid);text-decoration:none;border:1px solid var(--border);background:var(--surface);padding:3px 10px;border-radius:4px;}
+  .hoffmann-link:hover{border-color:var(--ifx-blue-mid);}
+  .edit-btn{font-weight:700;font-size:0.82rem;letter-spacing:0.06em;text-transform:uppercase;padding:6px 16px;border-radius:6px;border:1px solid rgba(255,165,0,0.4);background:rgba(255,165,0,0.12);color:#FFA500;cursor:pointer;margin-top:8px;}
+  .edit-btn:hover{background:rgba(255,165,0,0.25);}
+  .edit-btn.active{background:rgba(255,165,0,0.3);border-color:#FFA500;color:#FFD080;}
+  .edit-btn.locked{opacity:0.35;cursor:not-allowed;filter:grayscale(1);}
+  .edit-btn.manage{background:rgba(0,60,114,0.12);border-color:rgba(0,60,114,0.4);color:var(--ifx-blue-mid);}
+  .filter-bar{display:flex;gap:0.5rem;margin-bottom:1rem;}
+  .filter-btn{font-weight:600;font-size:0.8rem;letter-spacing:0.08em;text-transform:uppercase;padding:5px 14px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);cursor:pointer;}
+  .filter-btn.active-all{background:var(--ifx-blue);border-color:var(--ifx-blue);color:#fff;}
+  .filter-btn.active-fehlt{background:var(--ifx-red);border-color:var(--ifx-red);color:#fff;}
+  .filter-btn.active-ok{background:#007B40;border-color:#007B40;color:#fff;}
+  /* ── 5. Laden & Werkzeugtabelle ───────────────────────────────────── */
+  .lade-section{margin-bottom:1rem;}
+  .lade-header{display:flex;align-items:center;gap:0.75rem;padding:0.5rem 1rem;background:var(--surface2);border-radius:6px 6px 0 0;border:1px solid var(--border);border-bottom:none;cursor:pointer;user-select:none;}
+  .lade-label{font-weight:700;font-size:0.8rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);}
+  .lade-num{font-weight:800;font-size:1.1rem;color:var(--danger);}
+  .lade-name{font-weight:600;font-size:0.85rem;}
+  .lade-count{margin-left:auto;font-size:0.75rem;color:var(--text-muted);}
+  .lade-chevron{font-size:0.75rem;color:var(--text-dim);transition:transform 0.2s;}
+  .lade-chevron.open{transform:rotate(90deg);}
+  .text-danger{color:var(--danger);}
+  .tool-table{width:100%;border-collapse:collapse;border:1px solid var(--border);border-top:none;background:var(--surface);}
+  .tool-table th{background:var(--surface2);padding:7px 14px;text-align:left;font-weight:700;font-size:0.72rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border);}
+  .tool-table td{padding:8px 14px;font-size:0.85rem;border-bottom:1px solid var(--border);vertical-align:middle;}
+  .tool-table tr:last-child td{border-bottom:none;}
+  .tool-table tr:hover td{background:rgba(0,60,114,0.02);}
+  .tool-table tr.add-row{background:rgba(0,60,114,0.03);}
+  .tool-link{color:var(--ifx-blue-mid);text-decoration:none;font-weight:500;}
+  .tool-link:hover{text-decoration:underline;}
+  .art-nr{font-size:0.82rem;color:var(--text-muted);white-space:nowrap;}
+  .status-cell{width:120px;}
+  .bearbeiter-cell{width:130px;font-size:0.8rem;color:var(--ifx-blue-mid);}
+  .preis-cell{width:100px;font-size:0.85rem;font-weight:700;color:var(--success);}
+  .bestellt-cell{width:130px;}
+  .status-toggle{display:flex;align-items:center;gap:8px;}
+  .toggle-switch{position:relative;width:38px;height:20px;flex-shrink:0;}
+  .toggle-switch input{display:none;}
+  .toggle-track{position:absolute;inset:0;background:rgba(239,68,68,0.3);border-radius:99px;cursor:pointer;border:1px solid rgba(239,68,68,0.5);}
+  .toggle-thumb{position:absolute;top:2px;left:2px;width:14px;height:14px;background:var(--danger);border-radius:50%;transition:transform 0.2s,background 0.2s;}
+  input:checked+.toggle-track{background:rgba(34,197,94,0.2);border-color:rgba(34,197,94,0.4);}
+  input:checked+.toggle-track .toggle-thumb{transform:translateX(18px);background:var(--success);}
+  .status-label{font-weight:700;font-size:0.78rem;letter-spacing:0.04em;text-transform:uppercase;min-width:40px;white-space:nowrap;}
+  .label-ok{color:var(--success);}
+  .label-fehlt{color:var(--danger);}
+  .bestellt-btn{font-size:0.72rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;padding:2px 8px;border-radius:4px;border:1px solid rgba(255,165,0,0.5);background:rgba(255,165,0,0.15);color:#FFA500;cursor:pointer;white-space:nowrap;}
+  .bestellt-btn.active{background:rgba(255,165,0,0.25);border-color:#FFA500;color:#FFD080;}
+  .bestellt-date{font-size:0.7rem;color:#FFA500;opacity:0.85;white-space:nowrap;margin-top:2px;}
+  .add-tool-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 10px;border-radius:5px;font-size:0.83rem;font-family:inherit;outline:none;width:100%;}
+  .add-tool-input:focus{border-color:var(--ifx-blue-mid);}
+  .del-tool-btn{font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid rgba(200,0,42,0.4);background:rgba(200,0,42,0.08);color:var(--ifx-red);cursor:pointer;}
+  .del-tool-btn:hover{background:rgba(200,0,42,0.2);}
+  .add-row-btn{font-size:0.78rem;font-weight:700;padding:4px 14px;border-radius:5px;border:1px solid rgba(0,60,114,0.3);background:rgba(0,60,114,0.07);color:var(--ifx-blue-mid);cursor:pointer;}
+  .add-row-btn:hover{background:rgba(0,60,114,0.15);}
+  .notiz-wrap{margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .notiz-wrap:empty{display:none;}
+  .notiz-btn{font-size:0.7rem;font-weight:600;padding:1px 7px;border-radius:4px;border:1px dashed var(--ifx-gray3);background:transparent;color:var(--text-muted);cursor:pointer;}
+  .notiz-btn:hover{border-color:var(--ifx-blue-mid);color:var(--ifx-blue-mid);}
+  .notiz-btn.has{border:1px solid rgba(232,137,10,0.5);background:rgba(232,137,10,0.12);color:var(--warn-dark);}
+  .notiz-text{font-size:0.78rem;font-style:italic;color:var(--warn-dark);}
+  .notiz-line{font-size:0.78rem;font-style:italic;color:var(--warn-dark);margin-top:2px;}
+  /* ── 6. Übersichten (Home, Karten, Zusammenfassung) ───────────────── */
+  .summary-row{display:flex;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;}
+  .summary-card{flex:1;min-width:140px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:4px;}
+  .summary-card .sc-num{font-weight:800;font-size:2rem;line-height:1;}
+  .summary-card .sc-label{font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;}
+  .s-total{border-top:3px solid var(--ifx-blue);} .s-total .sc-num{color:var(--ifx-blue);}
+  .s-fehlt{border-top:3px solid var(--danger);} .s-fehlt .sc-num{color:var(--danger);}
+  .s-ok{border-top:3px solid var(--success);} .s-ok .sc-num{color:var(--success);}
+  .s-kosten{border-top:3px solid var(--warn);} .s-kosten .sc-num{color:var(--warn);}
+  .home-view h2{font-weight:800;font-size:1.6rem;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:1.25rem;}
+  .home-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem;}
+  .home-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1.1rem 1.25rem;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;gap:8px;border-left:4px solid transparent;}
+  .home-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,60,114,0.15);}
+  .home-card.has-missing{border-left-color:var(--ifx-red);}
+  .home-card.all-ok{border-left-color:#007B40;}
+  .hc-name{font-weight:700;font-size:1.05rem;}
+  .hc-sub{font-size:0.82rem;color:var(--text-muted);}
+  .hc-bar-wrap{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+  .hc-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#007B40,#00A855);}
+  .hc-stats{display:flex;justify-content:space-between;font-size:0.78rem;}
+  .hc-total{color:var(--text-muted);}
+  .hc-missing{color:var(--ifx-red);font-weight:600;}
+  .hc-complete{color:#007B40;font-weight:600;}
+  .hc-cost{font-size:0.78rem;color:var(--warn);font-weight:700;}
+  .card-badge{align-self:flex-start;}
+  /* ── 7. Kosten & Fehlteile-Liste ──────────────────────────────────── */
+  .kosten-view h2{font-weight:800;font-size:1.6rem;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.5rem;}
+  .kosten-year-bar{display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;}
+  .year-label{font-size:0.82rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;}
+  .year-btn{font-weight:700;font-size:0.85rem;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);cursor:pointer;}
+  .year-btn.active{background:var(--ifx-blue);border-color:var(--ifx-blue);color:#fff;}
+  .kosten-actions{margin-left:auto;display:flex;gap:0.5rem;align-items:center;}
+  .kosten-total{font-size:1.1rem;font-weight:800;color:var(--warn);}
+  .reset-btn{font-weight:700;font-size:0.82rem;padding:6px 16px;border-radius:6px;border:1px solid rgba(200,0,42,0.4);background:rgba(200,0,42,0.08);color:var(--ifx-red);cursor:pointer;}
+  .reset-mini{font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid rgba(200,0,42,0.4);background:rgba(200,0,42,0.08);color:var(--ifx-red);cursor:pointer;}
+  .reset-mini.light{padding:1px 6px;font-weight:400;border-color:rgba(200,0,42,0.3);background:transparent;}
+  .kosten-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+  .kosten-table th{background:var(--surface2);padding:9px 14px;text-align:left;font-weight:700;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border);}
+  .kosten-table td{padding:9px 14px;font-size:0.85rem;border-bottom:1px solid var(--border);}
+  .kosten-table tr:last-child td{border-bottom:none;}
+  .kosten-table .total-row td{font-weight:800;background:var(--surface2);color:var(--ifx-blue);}
+  .kosten-table .price{font-weight:700;color:var(--success);}
+  .kosten-table .empty{text-align:center;padding:2rem;color:var(--text-muted);}
+  .wagen-kosten-group td{font-weight:700;font-size:0.8rem;background:rgba(0,60,114,0.05);color:var(--ifx-blue);}
+  .wagen-kosten-group .sum{color:var(--warn);font-weight:800;}
+  .global-title{font-weight:800;font-size:1.5rem;text-transform:uppercase;margin-bottom:0.25rem;color:var(--ifx-red);}
+  .glob-group-title{font-weight:800;font-size:1.05rem;text-transform:uppercase;letter-spacing:0.04em;margin:1.25rem 0 0.75rem;color:var(--ifx-blue);}
+  .glob-count{font-weight:400;font-size:0.8rem;color:var(--text-muted);text-transform:none;letter-spacing:0;}
+  .glob-block{margin-bottom:1.5rem;}
+  .glob-head{background:var(--ifx-blue);color:#fff;font-weight:700;font-size:0.85rem;letter-spacing:0.08em;text-transform:uppercase;padding:8px 14px;border-radius:4px 4px 0 0;cursor:pointer;}
+  .glob-head.kemas{background:var(--ifx-blue-mid);}
+  .glob-head-sub{font-weight:400;opacity:0.75;font-size:0.78rem;}
+  .glob-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 4px 4px;overflow:hidden;}
+  .glob-table th{background:var(--surface2);padding:7px 14px;text-align:left;font-weight:700;font-size:0.72rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--ifx-blue);border-bottom:1px solid var(--border);}
+  .glob-table td{padding:8px 14px;font-size:0.84rem;border-bottom:1px solid var(--border);vertical-align:middle;}
+  .glob-table tr:last-child td{border-bottom:none;}
+  .muted-cell{color:var(--text-muted);font-size:0.85rem;}
+  .tag-ordered{font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:3px;background:rgba(232,137,10,0.15);border:1px solid rgba(232,137,10,0.4);color:var(--warn-dark);}
+  .tag-open{font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:3px;background:rgba(226,0,26,0.08);border:1px solid rgba(226,0,26,0.25);color:var(--ifx-red);}
+  .order-meta{font-size:0.7rem;color:var(--warn);margin-top:2px;}
+  .empty-ok{text-align:center;padding:2rem;color:var(--success);font-weight:700;font-size:1.05rem;background:var(--surface);border-radius:4px;border:1px solid var(--border);}
+  /* ── 8. Modals ────────────────────────────────────────────────────── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:999;display:flex;align-items:center;justify-content:center;}
+  .modal-box{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--ifx-red);border-radius:10px;padding:1.75rem 2rem;width:360px;box-shadow:0 24px 60px rgba(0,0,0,0.4);}
+  .modal-box h3{font-weight:800;font-size:1.1rem;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.4rem;}
+  .modal-box p{font-size:0.82rem;color:var(--text-muted);margin-bottom:1.1rem;line-height:1.5;}
+  .modal-box p.modal-empty{margin-bottom:1rem;color:var(--text-dim);font-style:italic;}
+  .modal-box input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:9px 13px;border-radius:6px;font-size:0.92rem;font-family:inherit;outline:none;margin-bottom:1.1rem;}
+  .modal-box input:focus{border-color:var(--ifx-red);}
+  .modal-textarea{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:9px 13px;border-radius:6px;font-size:0.92rem;font-family:inherit;outline:none;margin-bottom:1.1rem;resize:vertical;}
+  .modal-list{margin-bottom:1rem;max-height:180px;overflow-y:auto;}
+  .modal-list-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);}
+  .modal-list-name{font-weight:600;font-size:0.88rem;}
+  .modal-fields{display:flex;flex-direction:column;gap:8px;margin-bottom:1rem;}
+  .saved-price{color:var(--success);font-size:0.8rem;}
+  .modal-actions{display:flex;gap:0.6rem;justify-content:flex-end;}
+  .btn-primary{font-weight:700;font-size:0.82rem;letter-spacing:0.06em;text-transform:uppercase;padding:7px 18px;border-radius:5px;border:none;background:var(--ifx-red);color:#fff;cursor:pointer;}
+  .btn-secondary{font-weight:600;font-size:0.82rem;letter-spacing:0.06em;text-transform:uppercase;padding:7px 14px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--text-muted);cursor:pointer;}
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:rgba(0,60,114,0.25);border-radius:3px;}
+  .sidebar ::-webkit-scrollbar-track{background:var(--ifx-blue);}
+  .sidebar ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.2);}
+  /* ── 9. Kemas ─────────────────────────────────────────────────────── */
+  .kemas-banner{background:rgba(232,137,10,0.1);border:1px solid rgba(232,137,10,0.4);color:#8a5200;border-radius:6px;padding:8px 14px;font-size:0.82rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .kemas-banner button{margin-left:auto;font-size:0.72rem;font-weight:700;padding:3px 10px;border-radius:4px;border:1px solid rgba(138,82,0,0.4);background:transparent;color:#8a5200;cursor:pointer;}
+  .kemas-home-block{margin-top:2rem;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--ifx-blue-mid);border-radius:8px;padding:1rem 1.25rem;cursor:pointer;transition:all 0.15s;}
+  .kemas-home-block:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,60,114,0.15);}
+  .kemas-home-title{font-weight:800;font-size:1.05rem;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;}
+  .kemas-home-stats{display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.85rem;color:var(--text-muted);}
+  .kemas-home-stats b{font-size:1.2rem;color:var(--ifx-blue);}
+  .kemas-home-stats .d b{color:var(--danger);}
+  .kemas-home-stats .o b{color:var(--success);}
+  .kemas-section-title{font-weight:800;font-size:1.05rem;text-transform:uppercase;letter-spacing:0.04em;margin:1.75rem 0 0.75rem;}
+  .kemas-up-row{cursor:pointer;}
+  .kemas-up-row:hover td{background:rgba(0,60,114,0.04);}
+  .loc-pill{display:inline-block;font-size:0.78rem;font-weight:700;padding:2px 10px;border-radius:4px;background:rgba(10,95,168,0.1);border:1px solid rgba(10,95,168,0.25);color:var(--ifx-blue-mid);white-space:nowrap;}
+  .loc-pill.inline{margin-left:6px;}
+  .pr-badge{display:inline-block;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;}
+  .pr-late{background:rgba(200,0,42,0.12);border:1px solid rgba(200,0,42,0.4);color:var(--ifx-red);}
+  .pr-soon{background:rgba(232,137,10,0.15);border:1px solid rgba(232,137,10,0.5);color:#a85f00;}
+  .pr-ok{background:rgba(0,123,64,0.1);border:1px solid rgba(0,123,64,0.3);color:var(--success);}
+  .pruef-cell{width:330px;white-space:nowrap;}
+  .pruef-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:3px 6px;border-radius:5px;font-size:0.8rem;font-family:inherit;margin-right:6px;}
+  .pruef-last{margin-top:5px;font-size:0.72rem;color:var(--text-muted);white-space:normal;}
+  .pruef-last.warn{color:#a85f00;font-style:italic;}
+  .check-btn{display:inline-block;margin-top:6px;font-size:0.74rem;font-weight:700;letter-spacing:0.04em;padding:3px 12px;border-radius:4px;border:1px solid rgba(0,123,64,0.5);background:rgba(0,123,64,0.1);color:var(--success);cursor:pointer;}
+  .check-btn:hover{background:rgba(0,123,64,0.22);}
+  .check-btn.urgent{background:var(--success);border-color:var(--success);color:#fff;}
+  .check-btn.urgent:hover{background:#00632f;}
+  /* Überfällige Prüfung: Slider rot, Zeile hervorgehoben (sicherheitsrelevant) */
+  .toggle-switch.late .toggle-track{box-shadow:0 0 0 3px rgba(200,0,42,0.18);}
+  .toggle-switch.late input:checked+.toggle-track{background:rgba(200,0,42,0.3);border-color:rgba(200,0,42,0.75);}
+  .toggle-switch.late input:checked+.toggle-track .toggle-thumb{background:var(--danger);}
+  .tool-table tr.row-late td{background:rgba(200,0,42,0.06);}
+  .tool-table tr.row-late td:first-child{box-shadow:inset 4px 0 0 var(--ifx-red);}
+
+  /* ── 10. Handy-Optimierung ────────────────────────────────────────── */
+  html{-webkit-text-size-adjust:100%;}
+  button,input,textarea{font:inherit;}
+  button,[data-action],.toggle-track{-webkit-tap-highlight-color:transparent;}
+
+  @media (max-width:800px){
+    body{overflow-x:hidden;}
+    header{position:relative;height:auto;min-height:64px;padding:8px 12px;gap:8px;flex-wrap:wrap;align-items:center;}
+    .header-brand{min-width:0;flex:1 1 auto;}
+    .ifx-logo-svg{max-width:86px;height:38px;object-fit:contain;}
+    .header-divider{height:30px;margin:0 8px;}
+    .m6-badge{font-size:0.9rem;padding:6px 9px;}
+    .header-title{min-width:0;margin-left:8px;font-size:0.78rem;line-height:1.2;}
+    .header-stats{width:100%;gap:6px;flex-wrap:wrap;}
+    .user-pill,.demo-reset{min-height:40px;display:inline-flex;align-items:center;}
+    .demo-badge{white-space:normal;font-size:0.67rem;}
+    .stat-pill{flex:1 1 28%;text-align:center;padding:7px 5px;font-size:0.67rem;white-space:nowrap;}
+
+    .app{display:block;height:auto;min-height:100dvh;}
+    .sidebar{width:100%;max-height:none;overflow:visible;}
+    .sidebar-header{position:relative;min-height:48px;display:flex;align-items:center;padding:12px 16px;color:#fff;font-size:0.85rem;cursor:pointer;touch-action:manipulation;}
+    .sidebar-header::after{content:"☰ Menü öffnen";margin-left:auto;font-size:0.8rem;letter-spacing:0;text-transform:none;}
+    .sidebar.mobile-open .sidebar-header::after{content:"✕ Menü schließen";}
+    .sidebar:not(.mobile-open) > :not(.sidebar-header){display:none!important;}
+    .sidebar .wagen-list{flex:none;}
+    #wagen-list{max-height:35dvh;}
+    .wagen-item{min-height:46px;gap:8px;padding:10px 16px;}
+    .wagen-name{overflow-wrap:anywhere;}
+    .sb-toggle{min-height:46px;}
+    .search-box input{min-height:44px;font-size:16px;}
+
+    .main{width:100%;min-width:0;overflow:visible;padding:16px 12px 32px;}
+    .watermark{display:none;}
+
+    .wagen-title{flex-direction:column;gap:14px;margin-bottom:16px;}
+    .wagen-title h1{max-width:100%;font-size:clamp(1.3rem,5vw,1.8rem);overflow-wrap:anywhere;}
+    .wagen-side,.progress-block{width:100%;align-items:flex-start;}
+    .progress-bar-wrap{width:min(100%,320px);}
+    .wagen-actions,.filter-bar{width:100%;flex-wrap:wrap;}
+    .filter-btn{flex:1 1 auto;min-height:44px;padding:9px 12px;font-size:0.74rem;letter-spacing:0.02em;}
+    .edit-btn,.year-btn,.reset-btn,.btn-primary,.btn-secondary,.add-row-btn,.del-tool-btn,.check-btn,.bestellt-btn{min-height:44px;padding:9px 12px;}
+    .edit-btn{margin-top:0;}
+
+    .summary-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:18px;}
+    .summary-card{min-width:0;padding:12px;}
+    .summary-card .sc-num{font-size:1.45rem;overflow-wrap:anywhere;}
+    .summary-card .sc-label{font-size:0.67rem;letter-spacing:0.02em;}
+    .home-view h2,.kosten-view h2,.global-title{font-size:1.3rem;line-height:1.25;}
+    .home-grid{grid-template-columns:1fr;gap:10px;}
+    .home-card,.kemas-home-block{min-height:88px;}
+
+    .lade-header{min-height:52px;gap:6px;padding:10px;flex-wrap:wrap;}
+    .lade-count{margin-left:0;overflow-wrap:anywhere;}
+    .lade-chevron{margin-left:auto;}
+
+    /* Werkzeug- und Kemas-Zeilen werden zu Karten */
+    .tool-table,.tool-table tbody,.tool-table tr,.tool-table td{display:block;width:100%;}
+    .tool-table{border:0;background:transparent;}
+    .tool-table thead{display:none;}
+    .tool-table tr{margin-bottom:10px;border:1px solid var(--border);border-left:4px solid var(--ifx-blue-mid);border-radius:8px;background:var(--surface);overflow:hidden;}
+    .tool-table tr.row-late{border-left-color:var(--ifx-red);}
+    .tool-table tr.row-late td:first-child{box-shadow:none;}
+    .tool-table td{width:100%!important;min-width:0;padding:8px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;white-space:normal;}
+    .tool-table td:last-child{border-bottom:0;}
+    .tool-table td:empty{display:none;}
+    .tool-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:4px;color:var(--text-muted);font-size:0.7rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;}
+    .tool-table td.hidden{display:none!important;}
+    .status-cell,.bearbeiter-cell,.preis-cell,.bestellt-cell,.pruef-cell{width:100%;}
+    .status-toggle{min-height:40px;}
+    .toggle-switch{width:54px;height:32px;}
+    .toggle-thumb{top:3px;left:3px;width:24px;height:24px;}
+    input:checked+.toggle-track .toggle-thumb{transform:translateX(22px);}
+    .status-label{font-size:0.85rem;}
+    .pruef-input{max-width:100%;min-height:44px;font-size:16px;}
+    .add-tool-input{min-height:44px;font-size:16px;}
+
+    .kosten-year-bar{gap:8px;}
+    .kosten-actions{width:100%;margin-left:0;justify-content:space-between;flex-wrap:wrap;}
+    .kosten-table,.glob-table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    .kosten-table th,.kosten-table td,.glob-table th,.glob-table td{min-width:95px;}
+    .kosten-table th:nth-child(2),.kosten-table td:nth-child(2),.glob-table th:nth-child(2),.glob-table td:nth-child(2){min-width:180px;}
+
+    .modal-overlay{padding:12px;align-items:center;}
+    .modal-box{width:min(100%,420px)!important;max-height:calc(100dvh - 24px);overflow-y:auto;padding:18px;}
+    .modal-box input,.modal-textarea{min-height:44px;font-size:16px;}
+    .modal-actions{flex-wrap:wrap;}
+  }
+  @media (max-width:380px){
+    .header-title{display:none;}
+    .stat-pill{font-size:0.62rem;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-brand">
+    <img src="logo.png" alt="Infineon Technologies" class="ifx-logo-svg" data-hide-on-error>
+    <div class="header-divider"></div>
+    <div class="m6-badge">M6</div>
+    <span class="header-title">Werkzeugwagen Bestandskontrolle</span>
+  </div>
+  <div class="header-stats">
+    <div class="user-pill" data-action="openUserModal">
+      <div class="user-avatar" id="user-avatar">?</div>
+      <span id="user-pill-name">Kein Benutzer</span>
+    </div>
+    <span class="demo-badge" title="Alle Daten liegen nur in diesem Browser">Demo · Daten nur lokal</span>
+    <button class="demo-reset" data-action="resetDemo" title="Alle Demo-Daten auf den Ausgangszustand setzen">↺ Zurücksetzen</button>
+    <div class="stat-pill" id="stat-total">— Positionen</div>
+    <div class="stat-pill danger" id="stat-missing">— Fehlend</div>
+    <div class="stat-pill ok" id="stat-ok">— Vorhanden</div>
+  </div>
+</header>
+<div class="app">
+  <div class="sidebar">
+    <div class="sidebar-header">Navigation</div>
+    <div class="wagen-list">
+      <div class="wagen-item" id="nav-home" data-action="showHome"><span class="wagen-name nav-home">⌂ Übersicht</span></div>
+      <div class="wagen-item" id="nav-global" data-action="showGlobal"><span class="wagen-name nav-global">⚠ Alle Fehlteile</span></div>
+      <div class="wagen-item" id="nav-kosten" data-action="showKosten"><span class="wagen-name nav-kosten">💶 Kostenübersicht</span></div>
+    </div>
+    <div class="sidebar-section sb-toggle" data-action="toggleSidebar" data-section="wagen">
+      <span class="sb-chev open" id="wagen-chev">▶</span> Werkzeugwägen
+    </div>
+    <div id="wagen-body">
+      <div class="search-box"><input type="text" id="sidebar-search" placeholder="Wagen suchen…"></div>
+      <div class="wagen-list" id="wagen-list"></div>
+    </div>
+    <div class="sidebar-section sb-toggle" data-action="toggleSidebar" data-section="kemas">
+      <span class="sb-chev" id="kemas-chev">▶</span> Kemas-Kästen <span class="kemas-tag">Vorschau</span>
+    </div>
+    <div id="kemas-body" class="hidden">
+      <div class="search-box"><input type="text" id="kemas-search" placeholder="Kemas suchen…"></div>
+      <div class="wagen-list kemas-list" id="kemas-list"></div>
+    </div>
+  </div>
+  <div class="main" id="main-content"></div>
+  <div class="watermark"><img src="logo.png" alt="" data-hide-on-error></div>
+</div>
+<script>
+'use strict';
+/* ════════════════════════════════════════════════════════════════════
+   DEMO-VERSION: keine Datenbank, keine Netzwerkverbindung.
+   Alle Daten liegen im localStorage des Browsers.
+   ════════════════════════════════════════════════════════════════════ */
+/* ── 1. KONFIGURATION & ZUSTAND ───────────────────────────────────── */
+const ADMIN_USER = 'admin';
+const LADEN = [1, 2, 3, 4, 5];
+const USER_STORAGE_KEY = 'currentUser';
+const DATA_STORAGE_KEY = 'werkzeugDemo1';
+const KEMAS_STORAGE_KEY = 'kemasDemo2';
+const KEMAS_INTERVALL_MONATE = 12;   // Standard-Prüfintervall
+const KEMAS_BALD_TAGE = 30;          // "bald fällig" ab so vielen Tagen
+const FILTER_LABELS = { all: 'Alle', fehlt: 'Nur Fehlteile', ok: 'Nur Vorhanden' };
+const state = {
+  status: {},          // "wagen|artNr" -> Statuszeile
+  preise: {},          // artNr -> zuletzt gespeicherter Preis
+  bestellungen: [],
+  customTools: [],
+  customWagen: [],
+  view: 'home',        // home | global | kosten | wagen | kemas
+  wagenId: null,
+  kastenId: null,
+  filter: 'all',
+  kostenJahr: new Date().getFullYear(),
+  ladeOpen: {},
+  editMode: false,
+  sidebar: { wagen: true, kemas: false },
+  kemas: loadKemasState()
+};
+/* ── 2. HILFSFUNKTIONEN ───────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+const domId = (...parts) => parts.join('-').replace(/[^a-zA-Z0-9_-]/g, '_');
+const dataAttrs = data => Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+const act = (name, data = {}) => `data-action="${name}" ${dataAttrs(data)}`;
+const chg = (name, data = {}) => `data-change="${name}" ${dataAttrs(data)}`;
+const fmtEuro = n => `${Number(n).toFixed(2)} €`;
+const pctOf = (ok, total) => (total ? Math.round(ok / total * 100) : 100);
+const pctClass = pct => (pct === 100 ? 'pct-ok' : pct > 80 ? 'pct-warn' : 'pct-bad');
+const fmtDe = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const todayDe = () => fmtDe(new Date());
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const localId = () => `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+function setOptionalCell(id, text) {
+  const el = $(id);
+  if (!el) { return; }
+  el.textContent = text || '';
+  el.classList.toggle('hidden', !text);
+}
+/* ── 3. SPEICHER (localStorage) ───────────────────────────────────── */
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(DATA_STORAGE_KEY)); } catch (e) { return null; }
+}
+function saveData() {
+  const { status, preise, bestellungen, customTools, customWagen } = state;
+  try {
+    localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify({ status, preise, bestellungen, customTools, customWagen }));
+  } catch (e) {
+    console.warn('Speichern im Browser nicht möglich', e);
+  }
+}
+function resetDemo() {
+  if (!confirm('Alle Demo-Daten (Wägen, Bestellungen, Kemas) auf den Ausgangszustand zurücksetzen?')) { return; }
+  localStorage.removeItem(DATA_STORAGE_KEY);
+  localStorage.removeItem(KEMAS_STORAGE_KEY);
+  location.reload();
+}
+/* ── 4. BEISPIELDATEN ─────────────────────────────────────────────── */
+function seedDemoData() {
+  const dayAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+  const orders = [
+    { w: 'M6_H13_W1',     a: '727520.INOX', preis: 12.90, by: 'Max Mustermann', ago: 12 },
+    { w: 'M6_H13_W1',     a: '845000',      preis: 8.50,  by: 'Erika Beispiel', ago: 9 },
+    { w: 'M6_H13A_F4_W2', a: '613520.3/4',  preis: 24.90, by: 'Max Mustermann', ago: 5 },
+    { w: 'M6_H15_W1',     a: '461620.300',  preis: 15.20, by: 'Erika Beispiel', ago: 20 },
+    { w: 'M6_H16_F4_W2',  a: '612200.10',   preis: 6.40,  by: 'Max Mustermann', ago: 400, closed: true }
+  ];
+  const tools = getAllTools();
+  orders.forEach((o, i) => {
+    const date = dayAgo(o.ago);
+    const tool = tools.find(t => t.nr === o.a);
+    state.preise[o.a] = o.preis;
+    state.bestellungen.push({
+      id: `seed-${i}`, wagen_id: o.w, art_nr: o.a, bezeichnung: tool ? tool.bez : '',
+      preis: o.preis, bearbeiter: o.by, bestellt_am: date.toISOString(), jahr: date.getFullYear()
+    });
+    state.status[statusKey(o.w, o.a)] = o.closed
+      ? { wagen_id: o.w, art_nr: o.a, status: true, bestellt_datum: null, eintrag_user: null, preis: null, notiz: null, updated_at: date.toISOString() }
+      : { wagen_id: o.w, art_nr: o.a, status: false, bestellt_datum: fmtDe(date), eintrag_user: o.by, preis: o.preis, notiz: null, updated_at: date.toISOString() };
+  });
+  state.status[statusKey('M6_H13A_F4_W1', '663000.2,5')] = {
+    wagen_id: 'M6_H13A_F4_W1', art_nr: '663000.2,5', status: false, bestellt_datum: null,
+    eintrag_user: 'Erika Beispiel', preis: null, notiz: 'Nicht auffindbar, Suche läuft', updated_at: new Date().toISOString()
+  };
+}
+/* ── 5. STAMMDATEN ────────────────────────────────────────────────── */
+const RAW_TOOLS = {
+  1: [
+    ['663000.2,5', 'Schraubendreher Schlitz b: 2,5mm SWISS TOOLS'],
+    ['663000.3,5', 'Schraubendreher Schlitz b: 3,5mm SWISS TOOLS'],
+    ['663000.4',   'Schraubendreher Schlitz b: 4mm SWISS TOOLS'],
+    ['663000.5,5', 'Schraubendreher Schlitz b: 5,5mm SWISS TOOLS'],
+    ['663000.6,5', 'Schraubendreher Schlitz b: 6,5mm SWISS TOOLS'],
+    ['663000.8',   'Schraubendreher Schlitz b: 8mm SWISS TOOLS'],
+    ['668370.1',   'Schraubendreher Kreuz Philips Gr.1 PB SWISS TOOLS'],
+    ['668370.2',   'Schraubendreher Kreuz Philips Gr.2 PB SWISS TOOLS'],
+    ['668370.3',   'Schraubendreher Kreuz Philips Gr.3 PB SWISS TOOLS'],
+    ['668380.1',   'Schraubendreher Kreuz Pozidriv Gr.1 PB SWISS TOOLS'],
+    ['668380.2',   'Schraubendreher Kreuz Pozidriv Gr.2 PB SWISS TOOLS'],
+    ['668380.3',   'Schraubendreher Kreuz Pozidriv Gr.3 PB SWISS TOOLS'],
+    ['664100.4',   'Schraubendreher Schlitz kurz b: 4mm PB SWISS TOOLS'],
+    ['664100.8',   'Schraubendreher Schlitz kurz b: 8mm PB SWISS TOOLS'],
+    ['664800.4',   'Winkelschraubendreher Schlitz kurz b: 4mm PB SWISS TOOLS'],
+    ['668000.0K',  'Schraubendreher Philips Kreuz 0K PB SWISS TOOLS'],
+    ['668000.1K',  'Schraubendreher Philips Kreuz 1K PB SWISS TOOLS'],
+    ['668000.2K',  'Schraubendreher Philips Kreuz 2K PB SWISS TOOLS'],
+    ['669400.1',   'Winkelschraubendreher Schlitz Kreuz Gr.1 PB SWISS TOOLS'],
+    ['669400.2',   'Winkelschraubendreher Schlitz Kreuz Gr.2 PB SWISS TOOLS'],
+    ['669900.1,5', 'Elektronik Schraubendreher Schlitz b: 1,5mm'],
+    ['814001.100', 'Rollgabelschlüssel 100mm HOLEX'],
+    ['814001.150', 'Rollgabelschlüssel 150mm HOLEX'],
+    ['814001.250', 'Rollgabelschlüssel 200mm HOLEX']
+  ],
+  2: [
+    ['081610.500',  'Krallengreifer'],
+    ['701600.160',  'Kombizange 160mm KNIPEX'],
+    ['705950.250',  'Wasserpumpenzange 250mm KNIPEX'],
+    ['710700.160',  'Rundzange 160mm KNIPEX'],
+    ['713310.200',  'Flachrundzange 200mm GARANT'],
+    ['713700.160',  'Flachrundzange abgewinkelt 160mm KNIPEX'],
+    ['716400.125',  'Feinmechanikerzange rund spitz 125mm KNIPEX'],
+    ['xx53310.160', 'Seitenschneider 160mm GARANT'],
+    ['726440.125H', 'Elektronik Seitenschneider 125H mm KNIPEX'],
+    ['728645.10',   'Abisolierzange STRIPAX Weidmüller'],
+    ['763100.140',  'Kombi-Schere 140mm HOLEX'],
+    ['813700.150',  'Zangenschlüssel 150mm KNIPEX']
+  ],
+  3: [
+    ['613520.1',      'Ringmaulschlüssel SW: 1 Zoll STAHLWILLE'],
+    ['613520.1.1/16', 'Ringmaulschlüssel SW: 1.1/16 Zoll STAHLWILLE'],
+    ['613520.1/2',    'Ringmaulschlüssel SW: 1/2 Zoll STAHLWILLE'],
+    ['613520.1/4',    'Ringmaulschlüssel SW: 1/4 Zoll STAHLWILLE'],
+    ['613520.3/4',    'Ringmaulschlüssel SW: 3/4 Zoll STAHLWILLE'],
+    ['613520.3/8',    'Ringmaulschlüssel SW: 3/8 Zoll STAHLWILLE'],
+    ['613520.5/8',    'Ringmaulschlüssel SW: 5/8 Zoll STAHLWILLE'],
+    ['613520.5/16',   'Ringmaulschlüssel SW: 5/16 Zoll STAHLWILLE'],
+    ['613520.7/8',    'Ringmaulschlüssel SW: 7/8 Zoll STAHLWILLE'],
+    ['613520.7/16',   'Ringmaulschlüssel SW: 7/16 Zoll STAHLWILLE'],
+    ['613520.9/16',   'Ringmaulschlüssel SW: 9/16 Zoll STAHLWILLE'],
+    ['613520.11/16',  'Ringmaulschlüssel SW: 11/16 Zoll STAHLWILLE'],
+    ['613520.13/16',  'Ringmaulschlüssel SW: 13/16 Zoll STAHLWILLE'],
+    ['613520.15/16',  'Ringmaulschlüssel SW: 15/16 Zoll STAHLWILLE'],
+    ['614890.1/2',    'JOKER Maulschlüssel SW: 1/2 Zoll WERA'],
+    ['614890.3/4',    'JOKER Maulschlüssel SW: 3/4 Zoll WERA'],
+    ['614890.3/8',    'JOKER Maulschlüssel SW: 3/8 Zoll WERA'],
+    ['614890.5/8',    'JOKER Maulschlüssel SW: 5/8 Zoll WERA'],
+    ['614890.5/16',   'JOKER Maulschlüssel SW: 5/16 Zoll WERA'],
+    ['614890.7/16',   'JOKER Maulschlüssel SW: 7/16 Zoll WERA'],
+    ['614890.9/16',   'JOKER Maulschlüssel SW: 9/16 Zoll WERA'],
+    ['614890.11/16',  'JOKER Maulschlüssel SW: 11/16 Zoll WERA'],
+    ['5021728001',    'Imbussatz zöllig']
+  ],
+  4: [
+    ['614870.8',   'JOKER Maulschlüssel SW 8mm WERA'],
+    ['614870.10',  'JOKER Maulschlüssel SW 10mm WERA'],
+    ['614870.11',  'JOKER Maulschlüssel SW 11mm WERA'],
+    ['614870.12',  'JOKER Maulschlüssel SW 12mm WERA'],
+    ['614870.13',  'JOKER Maulschlüssel SW 13mm WERA'],
+    ['614870.14',  'JOKER Maulschlüssel SW 14mm WERA'],
+    ['614870.15',  'JOKER Maulschlüssel SW 15mm WERA'],
+    ['614870.16',  'JOKER Maulschlüssel SW 16mm WERA'],
+    ['614870.17',  'JOKER Maulschlüssel SW 17mm WERA'],
+    ['614870.18',  'JOKER Maulschlüssel SW 18mm WERA'],
+    ['614870.19',  'JOKER Maulschlüssel SW 19mm WERA'],
+    ['5022086001', 'Imbussatz metrisch'],
+    ['612200.4',   'Klein-Doppelmaulschlüssel SW: 4mm STAHLWILLE'],
+    ['612200.4,5', 'Klein-Doppelmaulschlüssel SW: 4,5mm STAHLWILLE'],
+    ['612200.5',   'Klein-Doppelmaulschlüssel SW: 5mm STAHLWILLE'],
+    ['612200.5,5', 'Klein-Doppelmaulschlüssel SW: 5,5mm STAHLWILLE'],
+    ['612200.6',   'Klein-Doppelmaulschlüssel SW: 6mm STAHLWILLE'],
+    ['612200.7',   'Klein-Doppelmaulschlüssel SW: 7mm STAHLWILLE'],
+    ['612200.8',   'Klein-Doppelmaulschlüssel SW: 8mm STAHLWILLE'],
+    ['612200.9',   'Klein-Doppelmaulschlüssel SW: 9mm STAHLWILLE'],
+    ['612200.10',  'Klein-Doppelmaulschlüssel SW: 10mm STAHLWILLE'],
+    ['612200.11',  'Klein-Doppelmaulschlüssel SW: 11mm STAHLWILLE'],
+    ['612200.12',  'Klein-Doppelmaulschlüssel SW: 12mm STAHLWILLE'],
+    ['612200.13',  'Klein-Doppelmaulschlüssel SW: 13mm STAHLWILLE'],
+    ['612200.14',  'Klein-Doppelmaulschlüssel SW: 14mm STAHLWILLE']
+  ],
+  5: [
+    ['081437.Black',  'LED Taschenlampe'],
+    ['081630.30',     'Teleskop Suchspiegel 30mm HOLEX'],
+    ['412350.150/01', 'Uhrmessschieber TYP:150/01 HOLEX'],
+    ['451030.100X70', 'Flachwinkel 100x70mm GARANT'],
+    ['461620.300',    'Stahlmaßstab L:300mm TAJIMA'],
+    ['462300.3',      'Rollmaßband 3m TAJIMA'],
+    ['478100.20',     'Fühlerlehre T3 Blattzahl:20 HOLEX'],
+    ['624944.9',      'Winkelschraubendreher Satz Torx 9-teilig WERA'],
+    ['727520.INOX',   'Pinzette Spitz 125mm HOLEX'],
+    ['727550.AMB',    'Pinzette Stumpf 3mm breit 145mm HOLEX'],
+    ['727950.200',    'Montage-Klemmzange 200mm Holex'],
+    ['727960.200',    'Montage-Klemmzange 25° abgewinkelt 200mm Holex'],
+    ['750500.200',    'Schlosserhammer 200g PEDDINGHAUS'],
+    ['754800.27',     'Hammer Nyloneinsatz 27mm PB SWISSTOOLS'],
+    ['844900',        'Universalmesser 9mm TAJIMA'],
+    ['845000',        'Universalmesser 18mm TAJIMA']
+  ]
+};
+const STANDARD_TOOLS = Object.fromEntries(
+  Object.entries(RAW_TOOLS).map(([lade, list]) => [lade, list.map(([nr, bez]) => ({ nr, bez }))])
+);
+const FIXED_WAGEN = [
+  ['M6_H13_W1',     ['727520.INOX', '845000']],
+  ['M6_H13A_F4_W1', ['663000.2,5']],
+  ['M6_H13A_F4_W2', ['613520.3/4', '613520.5/8']],
+  ['M6_H14_W1',     []],
+  ['M6_H15_W1',     ['461620.300']],
+  ['M6_H16_F4_W1',  []],
+  ['M6_H16_F4_W2',  ['612200.10']],
+  ['M6_H16A_F4_W1', ['713700.160']],
+  ['M6_H16A_F2_W1', ['663000.4']],
+  ['M6_H17_F2_W1',  []],
+  ['M6_H18_F2_W1',  []],
+  ['M6_H18_F2_W2',  []],
+  ['M6_H18_F4_W1',  []],
+  ['M6_H18_F4_W4',  []],
+  ['M6_H18_F4_W3',  []]
+].map(([id, defaultMissing]) => ({ id, name: id, defaultMissing }));
+function getAllWagens() {
+  const custom = state.customWagen.map(w => ({ id: w.wagen_id, name: w.name, defaultMissing: [], custom: true }));
+  return [...FIXED_WAGEN, ...custom];
+}
+const customToolsForLade = lade => state.customTools
+  .filter(t => t.lade === lade)
+  .map(t => ({ nr: t.art_nr, bez: t.bezeichnung }));
+const toolsForLade = lade => [...(STANDARD_TOOLS[lade] || []), ...customToolsForLade(lade)];
+const getAllTools = () => LADEN.flatMap(lade => toolsForLade(lade).map(t => ({ ...t, lade })));
+const isCustomTool = (lade, artNr) => state.customTools.some(t => t.lade === lade && t.art_nr === artNr);
+const hoffmannUrl = nr => 'https://www.hoffmann-group.com/DE/de/hom/p/' + encodeURI(nr.replace('.', '-'));
+/* Status-Zugriff */
+const statusKey = (w, a) => `${w}|${a}`;
+const getRow = (w, a) => state.status[statusKey(w, a)] || null;
+function isPresent(w, a) {
+  const row = getRow(w, a);
+  if (row) { return row.status; }
+  const wagen = getAllWagens().find(x => x.id === w);
+  return wagen ? !wagen.defaultMissing.includes(a) : true;
+}
+const getBestelltDate = (w, a) => getRow(w, a)?.bestellt_datum || null;
+const getEntryUser = (w, a) => getRow(w, a)?.eintrag_user || null;
+const getRowPreis = (w, a) => getRow(w, a)?.preis ?? null;
+const getNotiz = (w, a) => getRow(w, a)?.notiz || null;
+function buildStatusRow(w, a, patch = {}) {
+  return {
+    wagen_id: w, art_nr: a,
+    status: isPresent(w, a),
+    bestellt_datum: getBestelltDate(w, a),
+    eintrag_user: getEntryUser(w, a),
+    preis: getRowPreis(w, a),
+    notiz: getNotiz(w, a),
+    updated_at: new Date().toISOString(),
+    ...patch
+  };
+}
+/* Statistiken & Kosten */
+function wagenStats(wagenId, tools = getAllTools()) {
+  const ok = tools.filter(t => isPresent(wagenId, t.nr)).length;
+  return { total: tools.length, ok, missing: tools.length - ok };
+}
+const sumPreis = filterFn => state.bestellungen
+  .filter(filterFn)
+  .reduce((sum, b) => sum + (parseFloat(b.preis) || 0), 0);
+const getWagenKosten = (wagenId, jahr) => sumPreis(b => b.wagen_id === wagenId && b.jahr === jahr);
+const getGesamtKosten = jahr => sumPreis(b => b.jahr === jahr);
+function getJahre() {
+  const jahre = [...new Set(state.bestellungen.map(b => b.jahr).filter(Boolean))].sort((a, b) => b - a);
+  return jahre.length ? jahre : [new Date().getFullYear()];
+}
+/* ── 6. BENUTZER & DIALOGE ────────────────────────────────────────── */
+const getCurrentUser = () => localStorage.getItem(USER_STORAGE_KEY) || '';
+const isAdmin = () => getCurrentUser().toLowerCase() === ADMIN_USER;
+function setCurrentUser(name) {
+  localStorage.setItem(USER_STORAGE_KEY, name);
+  updateUserPill();
+}
+function updateUserPill() {
+  const user = getCurrentUser();
+  $('user-pill-name').textContent = user || 'Kein Benutzer';
+  $('user-avatar').textContent = user ? user.trim()[0].toUpperCase() : '?';
+}
+function ensureUser(cb, onCancel) {
+  if (getCurrentUser()) { cb(); return; }
+  openUserModal(cb, onCancel);
+}
+function openModal({ id, title, text = '', body = '', width, buttons = [] }) {
+  $(id)?.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = id;
+  overlay.innerHTML =
+    `<div class="modal-box"${width ? ` style="width:${width}px"` : ''}>` +
+    `<h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${body}<div class="modal-actions"></div></div>`;
+  const actionsEl = overlay.querySelector('.modal-actions');
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = b.primary ? 'btn-primary' : 'btn-secondary';
+    btn.textContent = b.label;
+    btn.addEventListener('click', () => b.onClick(overlay));
+    actionsEl.appendChild(btn);
+  });
+  document.body.appendChild(overlay);
+  return overlay;
+}
+function openUserModal(cb, onCancel) {
+  const submit = modal => {
+    const name = modal.querySelector('input').value.trim();
+    if (!name) { return; }
+    setCurrentUser(name);
+    modal.remove();
+    if (cb) { cb(); }
+  };
+  const modal = openModal({
+    id: 'user-modal', title: 'Benutzer',
+    text: 'Gib deinen Namen ein. Er wird bei allen Änderungen gespeichert.',
+    body: `<input type="text" placeholder="Vor- und Nachname" value="${esc(getCurrentUser())}" maxlength="60">`,
+    buttons: [
+      { label: 'Abbrechen', onClick: m => { m.remove(); if (onCancel) { onCancel(); } } },
+      { label: 'Speichern', primary: true, onClick: submit }
+    ]
+  });
+  const input = modal.querySelector('input');
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { submit(modal); } });
+  setTimeout(() => input.focus(), 50);
+}
+function openPreisModal(artNr, cb) {
+  const saved = state.preise[artNr] != null ? Number(state.preise[artNr]) : null;
+  const submit = modal => {
+    const value = parseFloat(modal.querySelector('input').value);
+    modal.remove();
+    cb(Number.isNaN(value) ? null : value);
+  };
+  const modal = openModal({
+    id: 'preis-modal', title: 'Preis eingeben',
+    text: `Art.-Nr.: <strong>${esc(artNr)}</strong>` +
+      (saved != null ? `<br><span class="saved-price">✓ Gespeicherter Preis: ${fmtEuro(saved)}</span>` : ''),
+    body: `<input type="number" inputmode="decimal" placeholder="Netto-Preis in €" value="${saved != null ? saved : ''}" min="0" step="0.01">`,
+    buttons: [
+      { label: 'Ohne Preis', onClick: m => { m.remove(); cb(null); } },
+      { label: 'Bestätigen', primary: true, onClick: submit }
+    ]
+  });
+  const input = modal.querySelector('input');
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { submit(modal); } });
+  setTimeout(() => input.focus(), 50);
+}
+function openNoteModal({ id, headline, placeholder, current, onSave }) {
+  const buttons = [{ label: 'Abbrechen', onClick: m => m.remove() }];
+  if (current) { buttons.push({ label: 'Löschen', onClick: m => { m.remove(); onSave(''); } }); }
+  buttons.push({
+    label: 'Speichern', primary: true,
+    onClick: m => {
+      const text = m.querySelector('textarea').value.trim().slice(0, 200);
+      m.remove();
+      onSave(text);
+    }
+  });
+  const modal = openModal({
+    id, title: '📝 Notiz', buttons,
+    text: `${headline}<br>Wird automatisch gelöscht, sobald der Status auf OK gesetzt wird.`,
+    body: `<textarea class="modal-textarea" maxlength="200" rows="4" placeholder="${esc(placeholder)}"></textarea>`
+  });
+  const area = modal.querySelector('textarea');
+  area.value = current || '';
+  setTimeout(() => area.focus(), 50);
+}
+/* ── 7. SEITENLEISTE ──────────────────────────────────────────────── */
+const badgeClass = missing => (missing === 0 ? 'badge-clean' : 'badge-missing');
+const badgeText = missing => (missing === 0 ? 'OK' : `${missing} fehlen`);
+function setView(view, { wagenId = null, kastenId = null } = {}) {
+  state.view = view;
+  state.wagenId = wagenId;
+  state.kastenId = kastenId;
+}
+function setActiveNav(id) {
+  document.querySelectorAll('.wagen-item.active').forEach(el => el.classList.remove('active'));
+  $(id)?.classList.add('active');
+}
+function setSidebarSection(name, open) {
+  state.sidebar[name] = open;
+  $(`${name}-body`).classList.toggle('hidden', !open);
+  $(`${name}-chev`).classList.toggle('open', open);
+}
+function buildSidebar() {
+  const tools = getAllTools();
+  $('wagen-list').innerHTML = getAllWagens().map(w => {
+    const s = wagenStats(w.id, tools);
+    return `<div class="wagen-item" id="${domId('nav-w', w.id)}" ${act('showWagen', { id: w.id })}>` +
+      `<span class="wagen-name">${esc(w.name)}</span>` +
+      `<span class="wagen-badge ${badgeClass(s.missing)}" id="${domId('badge', w.id)}">${badgeText(s.missing)}</span></div>`;
+  }).join('');
+  if (state.view === 'wagen') { setActiveNav(domId('nav-w', state.wagenId)); }
+  filterSidebar($('sidebar-search').value);
+}
+function updateSidebarBadges() {
+  const tools = getAllTools();
+  getAllWagens().forEach(w => {
+    const badge = $(domId('badge', w.id));
+    if (!badge) { return; }
+    const s = wagenStats(w.id, tools);
+    badge.textContent = badgeText(s.missing);
+    badge.className = `wagen-badge ${badgeClass(s.missing)}`;
+  });
+}
+function updateHeaderStats() {
+  const tools = getAllTools();
+  let total = 0, ok = 0;
+  getAllWagens().forEach(w => {
+    const s = wagenStats(w.id, tools);
+    total += s.total;
+    ok += s.ok;
+  });
+  $('stat-total').textContent = `${total} Positionen`;
+  $('stat-missing').textContent = `${total - ok} Fehlend`;
+  $('stat-ok').textContent = `${ok} Vorhanden`;
+}
+function filterSidebar(q) {
+  const query = (q || '').toLowerCase();
+  document.querySelectorAll('#wagen-list .wagen-item').forEach(el => {
+    el.style.display = el.textContent.toLowerCase().includes(query) ? '' : 'none';
+  });
+}
+/* ── 8. ANSICHTEN: ÜBERSICHT, FEHLTEILE, KOSTEN ───────────────────── */
+const summaryCard = (cls, num, label) =>
+  `<div class="summary-card ${cls}"><div class="sc-num">${num}</div><div class="sc-label">${label}</div></div>`;
+function showHome() {
+  setView('home');
+  setActiveNav('nav-home');
+  const tools = getAllTools();
+  const jahr = state.kostenJahr;
+  let totalAll = 0, okAll = 0;
+  const cards = getAllWagens().map(w => {
+    const s = wagenStats(w.id, tools);
+    totalAll += s.total;
+    okAll += s.ok;
+    const kosten = getWagenKosten(w.id, jahr);
+    return `<div class="home-card ${s.missing === 0 ? 'all-ok' : 'has-missing'}" ${act('showWagen', { id: w.id })}>` +
+      `<div class="hc-name">${esc(w.name)}</div>` +
+      `<div class="hc-bar-wrap"><div class="hc-bar-fill" style="width:${pctOf(s.ok, s.total)}%"></div></div>` +
+      `<div class="hc-stats"><span class="hc-total">${s.total} Positionen</span>` +
+      (s.missing > 0 ? `<span class="hc-missing">⚠ ${s.missing} fehlend</span>` : '<span class="hc-complete">✓ Vollständig</span>') + '</div>' +
+      (kosten > 0 ? `<div class="hc-cost">💶 ${jahr}: ${fmtEuro(kosten)}</div>` : '') +
+      '</div>';
+  }).join('');
+  $('main-content').innerHTML =
+    '<div class="home-view"><h2>Übersicht aller Werkzeugwägen</h2><div class="summary-row">' +
+    summaryCard('s-total', totalAll, 'Gesamt Positionen') +
+    summaryCard('s-fehlt', totalAll - okAll, 'Fehlende Teile') +
+    summaryCard('s-ok', okAll, 'Vorhandene Teile') +
+    summaryCard('s-kosten', fmtEuro(getGesamtKosten(jahr)), `Bestellkosten ${jahr}`) +
+    `</div><div class="home-grid">${cards}</div>${kemasHomeTeaser()}</div>`;
+}
+function globBlock({ head, action, kemas = false, cols, rows }) {
+  return `<div class="glob-block"><div class="glob-head${kemas ? ' kemas' : ''}" ${action}>${head}</div>` +
+    `<table class="glob-table"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>` +
+    `<tbody>${rows}</tbody></table></div>`;
+}
+function globWagenRow(wagenId, tool) {
+  const bd = getBestelltDate(wagenId, tool.nr);
+  const eu = getEntryUser(wagenId, tool.nr);
+  const nz = getNotiz(wagenId, tool.nr);
+  const bestellStatus = bd
+    ? `<span class="tag-ordered">✓ Bestellt</span><div class="order-meta">📅 ${esc(bd)}${eu ? ` · 👤 ${esc(eu)}` : ''}</div>`
+    : '<span class="tag-open">Nicht bestellt</span>';
+  return `<tr><td><span class="art-nr">${esc(tool.nr)}</span></td>` +
+    `<td>${esc(tool.bez)}${nz ? `<div class="notiz-line">📝 ${esc(nz)}</div>` : ''}</td>` +
+    `<td class="muted-cell">Lade ${tool.lade}</td><td>${bestellStatus}</td></tr>`;
+}
+function showGlobal() {
+  setView('global');
+  setActiveNav('nav-global');
+  const tools = getAllTools();
+  let wagenMissing = 0, wagenHtml = '';
+  getAllWagens().forEach(w => {
+    const missing = tools.filter(t => !isPresent(w.id, t.nr));
+    if (!missing.length) { return; }
+    wagenMissing += missing.length;
+    wagenHtml += globBlock({
+      head: `🚗 ${esc(w.name)} <span class="glob-head-sub">— ${missing.length} fehlend</span>`,
+      action: act('showWagen', { id: w.id }),
+      cols: ['Art.-Nr.', 'Bezeichnung', 'Lade', 'Bestellstatus'],
+      rows: missing.map(t => globWagenRow(w.id, t)).join('')
+    });
+  });
+  const kemas = kemasGlobalHtml();
+  $('main-content').innerHTML =
+    '<h2 class="global-title">⚠ Alle Fehlteile</h2>' +
+    `<div class="glob-group-title">🚗 Werkzeugwägen <span class="glob-count">— ${wagenMissing} fehlend</span></div>` +
+    (wagenHtml || '<div class="empty-ok">✓ Keine Fehlteile – alle Wägen vollständig!</div>') +
+    '<div class="glob-group-title">📦 Kemas-Kästen <span class="kemas-tag on-light">Vorschau</span> ' +
+    `<span class="glob-count">— ${kemas.missing} fehlend · ${kemas.late} Prüfung(en) überfällig</span></div>` +
+    (kemas.html || '<div class="empty-ok">✓ Keine Fehlteile und keine überfälligen Prüfungen in den Kemas-Kästen!</div>');
+}
+function showKosten() {
+  setView('kosten');
+  setActiveNav('nav-kosten');
+  const jahre = getJahre();
+  if (!jahre.includes(state.kostenJahr)) { state.kostenJahr = jahre[0]; }
+  const jahr = state.kostenJahr;
+  const yearBtns = jahre.map(j =>
+    `<button class="year-btn${j === jahr ? ' active' : ''}" ${act('setKostenJahr', { jahr: j })}>${j}</button>`).join('');
+  const gesamt = getGesamtKosten(jahr);
+  let rows = '';
+  getAllWagens().forEach(w => {
+    const eintraege = state.bestellungen.filter(b => b.wagen_id === w.id && b.jahr === jahr);
+    if (!eintraege.length) { return; }
+    rows += `<tr class="wagen-kosten-group"><td colspan="4">${esc(w.name)}</td>` +
+      `<td class="sum">${fmtEuro(getWagenKosten(w.id, jahr))}</td>` +
+      `<td><button class="reset-mini" ${act('resetWagen', { id: w.id, jahr })}>Reset</button></td></tr>`;
+    eintraege.forEach(b => {
+      rows += `<tr><td><span class="art-nr">${esc(b.art_nr)}</span></td>` +
+        `<td>${esc(b.bezeichnung)}</td><td>${fmtDe(new Date(b.bestellt_am))}</td>` +
+        `<td>${b.bearbeiter ? esc(b.bearbeiter) : '—'}</td>` +
+        `<td class="price">${b.preis != null ? fmtEuro(b.preis) : '—'}</td>` +
+        `<td><button class="reset-mini light" ${act('resetEintrag', { id: b.id })}>✕</button></td></tr>`;
+    });
+  });
+  if (!rows) { rows = `<tr><td colspan="6" class="empty">Keine Bestellungen für ${jahr}</td></tr>`; }
+  $('main-content').innerHTML =
+    '<div class="kosten-view"><h2>💶 Kostenübersicht</h2>' +
+    `<div class="kosten-year-bar"><span class="year-label">Jahr:</span>${yearBtns}` +
+    `<div class="kosten-actions"><span class="kosten-total">Gesamt: ${fmtEuro(gesamt)}</span>` +
+    `<button class="reset-btn" ${act('resetAlles', { jahr })}>🗑 Alle ${jahr} zurücksetzen</button></div></div>` +
+    '<table class="kosten-table"><thead><tr><th>Art.-Nr.</th><th>Bezeichnung</th><th>Datum</th><th>Bearbeiter</th><th>Preis</th><th></th></tr></thead>' +
+    `<tbody>${rows}</tbody>` +
+    `<tfoot><tr class="total-row"><td colspan="4">Gesamt ${jahr}</td><td>${fmtEuro(gesamt)}</td><td></td></tr></tfoot></table></div>`;
+}
+function resetEintrag(id) {
+  if (!confirm('Diesen Eintrag löschen?')) { return; }
+  state.bestellungen = state.bestellungen.filter(b => String(b.id) !== String(id));
+  saveData();
+  showKosten();
+}
+function resetWagenKosten(wagenId, jahr) {
+  if (!confirm(`Alle Bestellkosten für ${wagenId} im Jahr ${jahr} zurücksetzen?`)) { return; }
+  state.bestellungen = state.bestellungen.filter(b => !(b.wagen_id === wagenId && b.jahr === jahr));
+  saveData();
+  showKosten();
+}
+function resetAlleKosten(jahr) {
+  if (!confirm(`Wirklich ALLE Bestellkosten für ${jahr} löschen?`)) { return; }
+  state.bestellungen = state.bestellungen.filter(b => b.jahr !== jahr);
+  saveData();
+  showKosten();
+}
+/* ── 9. ANSICHT: WERKZEUGWAGEN ────────────────────────────────────── */
+function toggleHtml(checked, attrs, late = false) {
+  return `<label class="toggle-switch${late ? ' late' : ''}"${late ? ' title="Prüfung überfällig"' : ''}>` +
+    `<input type="checkbox"${checked ? ' checked' : ''} ${attrs}>` +
+    '<div class="toggle-track"><div class="toggle-thumb"></div></div></label>';
+}
+function noteBlockHtml(action, data, note) {
+  return `<button class="notiz-btn${note ? ' has' : ''}" ${act(action, data)} title="Notiz">📝${note ? '' : ' Notiz'}</button>` +
+    (note ? `<span class="notiz-text">${esc(note)}</span>` : '');
+}
+function progressHtml(ok, total, { live = false, extra = '' } = {}) {
+  const pct = pctOf(ok, total);
+  return '<div class="progress-block"><div class="progress-label">Vollständigkeit</div>' +
+    `<div class="progress-bar-wrap"><div class="progress-bar-fill"${live ? ' id="prog-bar"' : ''} style="width:${pct}%"></div></div>` +
+    `<div class="progress-pct ${pctClass(pct)}"${live ? ' id="prog-pct"' : ''}>${ok} / ${total} (${pct}%)</div>${extra}</div>`;
+}
+function updateProgressBar(wagenId) {
+  const s = wagenStats(wagenId);
+  const pct = pctOf(s.ok, s.total);
+  const bar = $('prog-bar'), label = $('prog-pct');
+  if (bar) { bar.style.width = `${pct}%`; }
+  if (label) {
+    label.textContent = `${s.ok} / ${s.total} (${pct}%)`;
+    label.className = `progress-pct ${pctClass(pct)}`;
+  }
+}
+function showWagen(wagenId) {
+  if (state.view !== 'wagen') { setSidebarSection('wagen', true); }
+  setView('wagen', { wagenId });
+  setActiveNav(domId('nav-w', wagenId));
+  state.filter = 'all';
+  state.editMode = false;
+  renderWagenView(wagenId);
+  $('main-content').scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+function toggleEditMode() {
+  if (!isAdmin()) {
+    alert('⚠ Nur der Benutzer "admin" kann Werkzeuge bearbeiten.');
+    return;
+  }
+  state.editMode = !state.editMode;
+  renderWagenView(state.wagenId);
+}
+function toggleLade(key) {
+  const section = $(domId('lsec', key));
+  if (!section) { return; }
+  const open = section.classList.contains('hidden');
+  section.classList.toggle('hidden', !open);
+  $(domId('chv', key))?.classList.toggle('open', open);
+  state.ladeOpen[key] = open;
+}
+function notizInner(w, a) {
+  if (isPresent(w, a)) { return ''; }
+  return noteBlockHtml('openNotiz', { w, a }, getNotiz(w, a));
+}
+function bestelltCellInner(w, a) {
+  const bd = getBestelltDate(w, a);
+  return (isPresent(w, a) ? '' : `<button class="bestellt-btn${bd ? ' active' : ''}" ${act('toggleBestellt', { w, a })}>Bestellt</button>`) +
+    (bd ? `<div class="bestellt-date">📅 ${esc(bd)}</div>` : '');
+}
+function toolRowHtml(wagenId, lade, t) {
+  const ok = isPresent(wagenId, t.nr);
+  const eu = getEntryUser(wagenId, t.nr);
+  const pr = getRowPreis(wagenId, t.nr);
+  const ref = { w: wagenId, a: t.nr };
+  const id = prefix => domId(prefix, wagenId, t.nr);
+  return '<tr>' +
+    '<td class="status-cell"><div class="status-toggle">' +
+    toggleHtml(ok, `${chg('toggleTool', ref)} id="${id('cb')}"`) +
+    `<span class="status-label ${ok ? 'label-ok' : 'label-fehlt'}" id="${id('lbl')}">${ok ? 'OK' : 'FEHLT'}</span></div></td>` +
+    `<td><span class="art-nr">${esc(t.nr)}</span></td>` +
+    `<td><a class="tool-link" href="${esc(hoffmannUrl(t.nr))}" target="_blank" rel="noopener noreferrer">${esc(t.bez)} 🔗</a>` +
+    `<div class="notiz-wrap" id="${id('notiz')}">${notizInner(wagenId, t.nr)}</div></td>` +
+    `<td class="bearbeiter-cell${eu ? '' : ' hidden'}" id="${id('bearbeiter')}">${eu ? esc(eu) : ''}</td>` +
+    `<td class="preis-cell${pr != null ? '' : ' hidden'}" id="${id('preis')}">${pr != null ? fmtEuro(pr) : ''}</td>` +
+    `<td class="bestellt-cell" id="${id('bcell')}">${bestelltCellInner(wagenId, t.nr)}</td>` +
+    (state.editMode
+      ? `<td>${isCustomTool(lade, t.nr) ? `<button class="del-tool-btn" ${act('deleteTool', { lade, a: t.nr })}>✕ Entfernen</button>` : ''}</td>`
+      : '') +
+    '</tr>';
+}
+function refreshToolRow(w, a) {
+  const ok = isPresent(w, a);
+  const id = prefix => domId(prefix, w, a);
+  const label = $(id('lbl'));
+  if (label) {
+    label.textContent = ok ? 'OK' : 'FEHLT';
+    label.className = `status-label ${ok ? 'label-ok' : 'label-fehlt'}`;
+  }
+  const checkbox = $(id('cb'));
+  if (checkbox) { checkbox.checked = ok; }
+  const pr = getRowPreis(w, a);
+  setOptionalCell(id('bearbeiter'), getEntryUser(w, a));
+  setOptionalCell(id('preis'), pr != null ? fmtEuro(pr) : '');
+  const bcell = $(id('bcell'));
+  if (bcell) { bcell.innerHTML = bestelltCellInner(w, a); }
+  const notiz = $(id('notiz'));
+  if (notiz) { notiz.innerHTML = notizInner(w, a); }
+  updateProgressBar(w);
+}
+function ladeSectionHtml(wagenId, lade) {
+  const filter = state.filter;
+  const items = toolsForLade(lade).filter(t => {
+    const ok = isPresent(wagenId, t.nr);
+    return filter === 'all' || (filter === 'fehlt' ? !ok : ok);
+  });
+  if (!items.length && !state.editMode) { return ''; }
+  const key = `${wagenId}_${lade}`;
+  const open = state.ladeOpen[key] !== false;
+  const missing = items.filter(t => !isPresent(wagenId, t.nr)).length;
+  const addRow = state.editMode
+    ? '<tr class="add-row">' +
+      `<td colspan="2"><input class="add-tool-input" id="new-nr-${lade}" placeholder="Art.-Nr."></td>` +
+      `<td colspan="3"><input class="add-tool-input" id="new-bez-${lade}" placeholder="Bezeichnung"></td>` +
+      `<td colspan="2"><button class="add-row-btn" ${act('addTool', { lade })}>+ Hinzufügen</button></td></tr>`
+    : '';
+  return '<div class="lade-section">' +
+    `<div class="lade-header" ${act('toggleLade', { key })}>` +
+    `<span class="lade-label">Lade</span><span class="lade-num">${lade}</span>` +
+    `<span class="lade-count">${items.length} Positionen${missing > 0 ? ` · <span class="text-danger">${missing} fehlend</span>` : ''}</span>` +
+    `<span class="lade-chevron${open ? ' open' : ''}" id="${domId('chv', key)}">▶</span></div>` +
+    `<div id="${domId('lsec', key)}"${open ? '' : ' class="hidden"'}>` +
+    '<table class="tool-table"><thead><tr><th>Status</th><th>Art.-Nr.</th><th>Bezeichnung</th><th>Bearbeiter</th><th>Preis</th><th>Bestellt</th>' +
+    `${state.editMode ? '<th></th>' : ''}</tr></thead>` +
+    `<tbody>${items.map(t => toolRowHtml(wagenId, lade, t)).join('')}${addRow}</tbody></table></div></div>`;
+}
+function renderWagenView(wagenId) {
+  const main = $('main-content');
+  const scroll = main.scrollTop;
+  const stats = wagenStats(wagenId);
+  const filterBtns = Object.keys(FILTER_LABELS).map(f =>
+    `<button class="filter-btn${state.filter === f ? ` active-${f}` : ''}" ${act('applyFilter', { filter: f })}>${FILTER_LABELS[f]}</button>`
+  ).join('');
+  const editClass = `edit-btn${state.editMode ? ' active' : ''}${isAdmin() ? '' : ' locked'}`;
+  const hoffmannLink = '<a href="https://www.hoffmann-group.com" target="_blank" rel="noopener noreferrer" class="hoffmann-link">🔗 hoffmann-group.com</a>';
+  main.innerHTML =
+    `<div class="wagen-title"><h1>Wagen <span>${esc(wagenId)}</span></h1><div class="wagen-side">` +
+    progressHtml(stats.ok, stats.total, { live: true, extra: hoffmannLink }) +
+    '<div class="wagen-actions">' +
+    `<button class="${editClass}" ${act('toggleEditMode')} title="${isAdmin() ? '' : 'Nur admin kann bearbeiten'}">✏ ${state.editMode ? 'Bearbeiten beenden' : 'Bearbeiten'}</button>` +
+    (isAdmin() ? `<button class="edit-btn manage" ${act('openWagenModal')}>🚗 Wägen verwalten</button>` : '') +
+    '</div></div></div>' +
+    `<div class="filter-bar">${filterBtns}</div>` +
+    LADEN.map(lade => ladeSectionHtml(wagenId, lade)).join('');
+  main.scrollTop = scroll;
+}
+/* ── 10. AKTIONEN AM WAGEN ────────────────────────────────────────── */
+function saveRow(row) {
+  state.status[statusKey(row.wagen_id, row.art_nr)] = row;
+  refreshToolRow(row.wagen_id, row.art_nr);
+  updateHeaderStats();
+  updateSidebarBadges();
+  saveData();
+}
+function onToggleTool(checkbox) {
+  const { w, a } = checkbox.dataset;
+  const present = checkbox.checked;
+  ensureUser(
+    () => saveRow(buildStatusRow(w, a, {
+      status: present,
+      bestellt_datum: present ? null : getBestelltDate(w, a),
+      eintrag_user: present ? null : getCurrentUser(),
+      preis: present ? null : getRowPreis(w, a),
+      notiz: present ? null : getNotiz(w, a)
+    })),
+    () => { checkbox.checked = !present; }
+  );
+}
+function toggleBestellt(w, a) {
+  ensureUser(() => {
+    if (getBestelltDate(w, a)) {
+      saveRow(buildStatusRow(w, a, { bestellt_datum: null, eintrag_user: null, preis: null }));
+      return;
+    }
+    openPreisModal(a, preis => {
+      const user = getCurrentUser();
+      saveRow(buildStatusRow(w, a, { bestellt_datum: todayDe(), eintrag_user: user, preis }));
+      if (preis != null) { state.preise[a] = preis; }
+      const tool = getAllTools().find(t => t.nr === a);
+      const now = new Date();
+      state.bestellungen.push({
+        id: localId(), wagen_id: w, art_nr: a, bezeichnung: tool ? tool.bez : '', preis,
+        bearbeiter: user, bestellt_am: now.toISOString(), jahr: now.getFullYear()
+      });
+      saveData();
+    });
+  });
+}
+function openNotiz(w, a) {
+  const tool = getAllTools().find(t => t.nr === a);
+  openNoteModal({
+    id: 'notiz-modal',
+    headline: `<strong>${esc(a)}</strong>${tool ? ` – ${esc(tool.bez)}` : ''}`,
+    placeholder: 'z. B. Imbus 3 mm fehlt',
+    current: getNotiz(w, a),
+    onSave: text => saveRow(buildStatusRow(w, a, { notiz: text || null }))
+  });
+}
+function addTool(lade) {
+  const nr = ($(`new-nr-${lade}`)?.value || '').trim();
+  const bez = ($(`new-bez-${lade}`)?.value || '').trim();
+  if (!nr || !bez) { alert('Bitte Art.-Nr. und Bezeichnung eingeben.'); return; }
+  if (toolsForLade(lade).some(t => t.nr === nr)) { alert('Art.-Nr. bereits vorhanden.'); return; }
+  state.customTools.push({ id: localId(), lade, art_nr: nr, bezeichnung: bez, created_by: getCurrentUser() });
+  saveData();
+  renderWagenView(state.wagenId);
+  updateHeaderStats();
+  updateSidebarBadges();
+}
+function deleteTool(lade, artNr) {
+  if (!confirm(`Werkzeug "${artNr}" aus Lade ${lade} entfernen?`)) { return; }
+  state.customTools = state.customTools.filter(t => !(t.lade === lade && t.art_nr === artNr));
+  saveData();
+  renderWagenView(state.wagenId);
+  updateHeaderStats();
+  updateSidebarBadges();
+}
+function openWagenModal() {
+  const list = state.customWagen.map(w =>
+    `<div class="modal-list-row"><span class="modal-list-name">${esc(w.name)}</span>` +
+    `<button class="del-tool-btn" ${act('deleteWagen', { id: w.wagen_id })}>✕ Löschen</button></div>`).join('');
+  const modal = openModal({
+    id: 'wagen-modal', title: '🚗 Wägen verwalten', width: 420,
+    text: 'Neuen Werkzeugwagen hinzufügen oder bestehende entfernen.',
+    body: (list ? `<div class="modal-list">${list}</div>` : '<p class="modal-empty">Noch keine eigenen Wägen hinzugefügt.</p>') +
+      '<div class="modal-fields">' +
+      '<input type="text" id="new-wagen-id" placeholder="Wagen-ID (z.B. M6_H19_W1)">' +
+      '<input type="text" id="new-wagen-name" placeholder="Anzeigename (z.B. M6_H19_W1)"></div>',
+    buttons: [
+      { label: 'Schließen', onClick: m => m.remove() },
+      { label: '+ Hinzufügen', primary: true, onClick: addWagen }
+    ]
+  });
+  setTimeout(() => modal.querySelector('#new-wagen-id').focus(), 50);
+}
+function addWagen(modal) {
+  const id = $('new-wagen-id').value.trim();
+  const name = $('new-wagen-name').value.trim();
+  if (!id || !name) { alert('Bitte Wagen-ID und Name eingeben.'); return; }
+  if (getAllWagens().some(w => w.id === id)) { alert('Wagen-ID bereits vorhanden.'); return; }
+  state.customWagen.push({ id: localId(), wagen_id: id, name, created_by: getCurrentUser() });
+  saveData();
+  buildSidebar();
+  updateHeaderStats();
+  modal.remove();
+  showWagen(id);
+}
+function deleteWagen(wagenId) {
+  if (!confirm(`Wagen "${wagenId}" löschen? Statusdaten und Bestellungen dieses Wagens werden mit entfernt.`)) { return; }
+  state.customWagen = state.customWagen.filter(w => w.wagen_id !== wagenId);
+  Object.keys(state.status).forEach(key => {
+    if (state.status[key].wagen_id === wagenId) { delete state.status[key]; }
+  });
+  state.bestellungen = state.bestellungen.filter(b => b.wagen_id !== wagenId);
+  saveData();
+  buildSidebar();
+  updateHeaderStats();
+  $('wagen-modal')?.remove();
+  showHome();
+}
+/* ── 11. KEMAS-KÄSTEN ─────────────────────────────────────────────── */
+const kI = (bez, t, ok, iv) => ({ bez, t, ok: ok !== false, iv });
+const KEMAS_KAESTEN = [
+  { id: '1.1', titel: 'Elektrische Messtechnik', standort: 'H18F2', laden: [
+    { nr: '1.1.1', name: 'Multimeter', items: [ kI('Digitalmultimeter', 200), kI('Messleitungs-Set', 200) ] },
+    { nr: '1.1.2', name: 'Oszilloskop-Zubehör', items: [ kI('Tastkopf 100 MHz', 45), kI('Tastkopf 100 MHz (Ersatz)', -12) ] },
+    { nr: '1.1.3', name: 'Strommessung', items: [ kI('Stromzange', 90), kI('Zangen-Adapter', 90) ] },
+    { nr: '1.1.4', name: 'Isolationsprüfung', items: [ kI('Isolationsmessgerät', 20), kI('Durchgangsprüfer', 150) ] },
+    { nr: '1.1.5', name: 'Spannungsprüfung', items: [ kI('Zweipoliger Spannungsprüfer', 300), kI('Phasenprüfer', 300, false) ] }
+  ]},
+  { id: '1.2', titel: 'Laserschutz', standort: 'H18F4', laden: [
+    { nr: '1.2.1', name: 'Schutzbrillen Typ A (IR)', items: [ kI('Laserschutzbrille Typ A #1', 120, true, 6), kI('Laserschutzbrille Typ A #2', 120, false, 6), kI('Laserschutzbrille Typ A #3', 120, true, 6) ] },
+    { nr: '1.2.2', name: 'Schutzbrillen Typ B (sichtbar)', items: [ kI('Laserschutzbrille Typ B #1', 60, true, 6), kI('Laserschutzbrille Typ B #2', -5, true, 6) ] },
+    { nr: '1.2.3', name: 'Justagebrillen', items: [ kI('Justagebrille 532 nm', 200), kI('Justagebrille 1064 nm', 200) ] },
+    { nr: '1.2.4', name: 'Leistungsmessung', items: [ kI('Laserleistungsmessgerät', 30), kI('Sensorkopf', 30) ] },
+    { nr: '1.2.5', name: 'Justage & Warnung', items: [ kI('Justierkarte IR', 365), kI('Laser-Warnleuchte', 180) ] }
+  ]},
+  { id: '1.3', titel: 'Mechanische Messmittel', standort: 'H16F2', laden: [
+    { nr: '1.3.1', name: 'Längenmessung', items: [ kI('Messschieber digital', 60), kI('Bügelmessschraube 0–25 mm', -30, false) ] },
+    { nr: '1.3.2', name: 'Lehren', items: [ kI('Fühlerlehre', 240), kI('Radiuslehre', 240) ] },
+    { nr: '1.3.3', name: 'Drehmoment', items: [ kI('Drehmomentschlüssel 5–25 Nm', 15), kI('Drehmomentschlüssel 20–100 Nm', 75) ] },
+    { nr: '1.3.4', name: 'Temperatur', items: [ kI('IR-Thermometer', 100), kI('Kontaktthermometer', 100) ] },
+    { nr: '1.3.5', name: 'Druck & Dichtheit', items: [ kI('Manometer', -3), kI('Handvakuumpumpe', 180) ] }
+  ]}
+];
+function loadKemasState() {
+  try { return JSON.parse(localStorage.getItem(KEMAS_STORAGE_KEY) || '{}'); } catch (e) { return {}; }
+}
+const kemasSave = () => localStorage.setItem(KEMAS_STORAGE_KEY, JSON.stringify(state.kemas));
+const kemasKey = (nr, i) => `${nr}#${i}`;
+const kemasEntry = (nr, i) => state.kemas[kemasKey(nr, i)] || {};
+function kemasUpdate(nr, i, mutate) {
+  const entry = { ...kemasEntry(nr, i) };
+  mutate(entry);
+  state.kemas[kemasKey(nr, i)] = entry;
+  kemasSave();
+}
+function kemasIsoOffset(days) {
+  const d = startOfToday();
+  d.setDate(d.getDate() + days);
+  return isoDate(d);
+}
+function kemasPlusMonths(months) {
+  const d = startOfToday();
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, lastDay));
+  return isoDate(d);
+}
+function kemasFmt(iso) {
+  if (!iso) { return '—'; }
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+function kemasDaysUntil(iso) {
+  if (!iso) { return null; }
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.round((new Date(y, m - 1, d) - startOfToday()) / 86400000);
+}
+function kemasPruefInfo(iso) {
+  const d = kemasDaysUntil(iso);
+  if (d === null) { return { cls: '', text: '—', level: 'none', days: 99999 }; }
+  if (d < 0) { return { cls: 'pr-late', text: `überfällig seit ${-d} T.`, level: 'late', days: d }; }
+  if (d <= KEMAS_BALD_TAGE) { return { cls: 'pr-soon', text: d === 0 ? 'heute fällig' : `fällig in ${d} T.`, level: 'soon', days: d }; }
+  return { cls: 'pr-ok', text: `in ${d} T.`, level: 'ok', days: d };
+}
+function kemasPositions(kasten) {
+  const out = [];
+  kasten.laden.forEach(lade => lade.items.forEach((item, index) => {
+    const entry = kemasEntry(lade.nr, index);
+    const iso = entry.pruef || kemasIsoOffset(item.t);
+    out.push({
+      kasten, lade, item, index, entry, iso,
+      ok: typeof entry.ok === 'boolean' ? entry.ok : item.ok,
+      note: entry.note || '',
+      info: kemasPruefInfo(iso)
+    });
+  }));
+  return out;
+}
+function kemasFindItem(nr, i) {
+  for (const k of KEMAS_KAESTEN) {
+    for (const lade of k.laden) {
+      if (lade.nr === nr) { return lade.items[i] || null; }
+    }
+  }
+  return null;
+}
+function kemasStats(kasten) {
+  const s = { total: 0, ok: 0, missing: 0, late: 0, soon: 0 };
+  kemasPositions(kasten).forEach(p => {
+    s.total++;
+    if (p.ok) { s.ok++; } else { s.missing++; }
+    if (p.info.level === 'late') { s.late++; } else if (p.info.level === 'soon') { s.soon++; }
+  });
+  return s;
+}
+function kemasTotals() {
+  const t = { total: 0, ok: 0, missing: 0, late: 0, soon: 0 };
+  KEMAS_KAESTEN.forEach(k => {
+    const s = kemasStats(k);
+    Object.keys(t).forEach(key => { t[key] += s[key]; });
+  });
+  return t;
+}
+function filterKemasSidebar(q) {
+  const query = (q || '').toLowerCase().trim();
+  document.querySelectorAll('#kemas-list .wagen-item').forEach(el => {
+    const hay = el.dataset.search;
+    el.style.display = (!hay || !query || hay.includes(query)) ? '' : 'none';
+  });
+}
+function buildKemasSidebar() {
+  const items = KEMAS_KAESTEN.map(k => {
+    const s = kemasStats(k);
+    const hay = ['kemas', k.id, k.titel, k.standort,
+      ...k.laden.flatMap(l => [l.nr, l.name, ...l.items.map(it => it.bez)])].join(' ').toLowerCase();
+    return `<div class="wagen-item" id="${domId('nav-k', k.id)}" data-search="${esc(hay)}" ${act('showKasten', { id: k.id })}>` +
+      `<span class="wagen-name">Kemas ${esc(k.id)}<span class="kemas-loc">📍 ${esc(k.standort)}</span></span>` +
+      '<span class="badge-group">' +
+      (s.late > 0 ? `<span class="wagen-badge badge-missing" title="Prüfung überfällig">⏰ ${s.late}</span>` : '') +
+      `<span class="wagen-badge ${badgeClass(s.missing)}">${badgeText(s.missing)}</span></span></div>`;
+  }).join('');
+  $('kemas-list').innerHTML =
+    `<div class="wagen-item" id="nav-kemas-home" ${act('showKemasHome')}><span class="wagen-name strong">📦 Kemas-Übersicht</span></div>${items}`;
+  if (state.view === 'kemas') { setActiveNav(state.kastenId ? domId('nav-k', state.kastenId) : 'nav-kemas-home'); }
+  filterKemasSidebar($('kemas-search').value);
+}
+function kemasHomeTeaser() {
+  const t = kemasTotals();
+  return `<div class="kemas-home-block" ${act('showKemasHome')}>` +
+    '<div class="kemas-home-title">📦 Kemas-Kastensysteme <span class="kemas-tag on-light">Vorschau</span></div>' +
+    `<div class="kemas-home-stats"><span><b>${KEMAS_KAESTEN.length}</b> Kästen</span>` +
+    `<span><b>${t.total}</b> Positionen</span>` +
+    `<span class="d"><b>${t.missing}</b> fehlend</span>` +
+    `<span class="o"><b>${t.ok}</b> vorhanden</span>` +
+    `<span class="d"><b>${t.late}</b> Prüfung überfällig</span></div></div>`;
+}
+const kemasBanner = () =>
+  '<div class="kemas-banner">🧪 <span><strong>Vorschau mit Beispieldaten.</strong> Änderungen werden nur in diesem Browser gespeichert.</span>' +
+  `<button ${act('kemasReset')}>Kemas zurücksetzen</button></div>`;
+function kemasReset() {
+  if (!confirm('Alle Kemas-Einträge auf den Ausgangszustand zurücksetzen?')) { return; }
+  state.kemas = {};
+  kemasSave();
+  kemasRefresh();
+}
+function kemasRefresh() {
+  buildKemasSidebar();
+  if (state.kastenId) { showKasten(state.kastenId); } else { showKemasHome(); }
+}
+function showKemasHome() {
+  if (state.view !== 'kemas') { setSidebarSection('kemas', true); }
+  setView('kemas');
+  setActiveNav('nav-kemas-home');
+  const t = kemasTotals();
+  const cards = KEMAS_KAESTEN.map(k => {
+    const s = kemasStats(k);
+    const badge = s.late > 0 ? `<div class="pr-badge pr-late card-badge">⏰ ${s.late} Prüfung(en) überfällig</div>`
+      : s.soon > 0 ? `<div class="pr-badge pr-soon card-badge">⏰ ${s.soon} bald fällig</div>`
+      : '<div class="pr-badge pr-ok card-badge">✓ Prüfungen aktuell</div>';
+    return `<div class="home-card ${s.missing === 0 ? 'all-ok' : 'has-missing'}" ${act('showKasten', { id: k.id })}>` +
+      `<div class="hc-name">Kemas ${esc(k.id)}</div>` +
+      `<div class="hc-sub">${esc(k.titel)} · ${k.laden.length} Laden</div>` +
+      `<div><span class="loc-pill">📍 ${esc(k.standort)}</span></div>` +
+      `<div class="hc-bar-wrap"><div class="hc-bar-fill" style="width:${pctOf(s.ok, s.total)}%"></div></div>` +
+      `<div class="hc-stats"><span class="hc-total">${s.total} Positionen</span>` +
+      (s.missing > 0 ? `<span class="hc-missing">⚠ ${s.missing} fehlend</span>` : '<span class="hc-complete">✓ Vollständig</span>') +
+      `</div>${badge}</div>`;
+  }).join('');
+  const upcoming = KEMAS_KAESTEN.flatMap(k => kemasPositions(k))
+    .sort((a, b) => a.info.days - b.info.days)
+    .slice(0, 8);
+  const upRows = upcoming.map(p =>
+    `<tr class="kemas-up-row" ${act('showKasten', { id: p.kasten.id })}>` +
+    `<td><span class="art-nr">${esc(p.lade.nr)}</span></td>` +
+    `<td>${esc(p.item.bez)}</td>` +
+    `<td>Kemas ${esc(p.kasten.id)} <span class="loc-pill inline">📍 ${esc(p.kasten.standort)}</span></td>` +
+    `<td>${kemasFmt(p.iso)}</td>` +
+    `<td><span class="pr-badge ${p.info.cls}">${esc(p.info.text)}</span></td></tr>`).join('');
+  $('main-content').innerHTML =
+    `<div class="home-view"><h2>📦 Kemas-Kastensysteme</h2>${kemasBanner()}<div class="summary-row">` +
+    summaryCard('s-total', KEMAS_KAESTEN.length, 'Kästen') +
+    summaryCard('s-total', t.total, 'Positionen') +
+    summaryCard('s-fehlt', t.missing, 'Fehlende Teile') +
+    summaryCard('s-ok', t.ok, 'Vorhandene Teile') +
+    summaryCard('s-fehlt', t.late, 'Prüfung überfällig') +
+    summaryCard('s-kosten', t.soon, `Fällig in ${KEMAS_BALD_TAGE} Tagen`) +
+    `</div><div class="home-grid">${cards}</div>` +
+    '<div class="kemas-section-title">⏰ Nächste Prüfungen</div>' +
+    '<table class="kosten-table"><thead><tr><th>Lade</th><th>Bezeichnung</th><th>Kasten</th><th>Prüftermin</th><th>Status</th></tr></thead>' +
+    `<tbody>${upRows}</tbody></table></div>`;
+}
+function kemasGlobalHtml() {
+  let html = '', missing = 0, late = 0;
+  KEMAS_KAESTEN.forEach(k => {
+    const problems = kemasPositions(k).filter(p => !p.ok || p.info.level === 'late');
+    if (!problems.length) { return; }
+    const rows = problems.map(p => {
+      const isLate = p.info.level === 'late';
+      if (!p.ok) { missing++; }
+      if (isLate) { late++; }
+      return `<tr><td><span class="art-nr">${esc(p.lade.nr)}</span></td>` +
+        `<td>${esc(p.item.bez)}${p.note ? `<div class="notiz-line">📝 ${esc(p.note)}</div>` : ''}</td>` +
+        `<td>${!p.ok ? '<span class="pr-badge pr-late">Fehlt</span> ' : ''}` +
+        `${isLate ? `<span class="pr-badge pr-late">⏰ ${esc(p.info.text)}</span>` : ''}</td></tr>`;
+    }).join('');
+    html += globBlock({
+      head: `📦 Kemas ${esc(k.id)} · 📍 ${esc(k.standort)} <span class="glob-head-sub">— ${esc(k.titel)} · ${problems.length} Meldung(en)</span>`,
+      action: act('showKasten', { id: k.id }),
+      kemas: true,
+      cols: ['Lade', 'Bezeichnung', 'Problem'],
+      rows
+    });
+  });
+  return { html, missing, late };
+}
+function kemasRowHtml(p) {
+  const { lade, item, index, ok, iso, info, note, entry } = p;
+  const late = info.level === 'late';
+  const needsCheck = late || info.level === 'soon';
+  const iv = item.iv || KEMAS_INTERVALL_MONATE;
+  const ref = { nr: lade.nr, i: index };
+  let checkHtml = '';
+  if (needsCheck && ok) {
+    checkHtml = `<div><button class="check-btn${late ? ' urgent' : ''}" ${act('kemasPruefDone', ref)} ` +
+      `title="Prüfung bestätigen, nächster Termin in ${iv} Monaten">✓ Geprüft</button></div>`;
+  } else if (needsCheck) {
+    checkHtml = '<div class="pruef-last warn">Teil fehlt – erst Status auf OK setzen</div>';
+  }
+  const lastHtml = entry.last
+    ? `<div class="pruef-last">✓ Zuletzt geprüft: ${esc(kemasFmt(entry.last))}${entry.by ? ` von ${esc(entry.by)}` : ''}</div>`
+    : '';
+  return `<tr${late ? ' class="row-late"' : ''}>` +
+    '<td class="status-cell"><div class="status-toggle">' +
+    toggleHtml(ok, chg('kemasToggle', ref), late) +
+    `<span class="status-label ${ok && !late ? 'label-ok' : 'label-fehlt'}">${!ok ? 'FEHLT' : late ? 'ÜBERFÄLLIG' : 'OK'}</span></div></td>` +
+    `<td><span class="art-nr">${esc(lade.nr)}</span></td>` +
+    `<td>${esc(item.bez)}${!ok ? `<div class="notiz-wrap">${noteBlockHtml('kemasNote', ref, note)}</div>` : ''}</td>` +
+    `<td class="pruef-cell"><div><input type="date" class="pruef-input" value="${esc(iso)}" ${chg('kemasSetPruef', ref)}>` +
+    `<span class="pr-badge ${info.cls}">${esc(info.text)}</span></div>${checkHtml}${lastHtml}</td></tr>`;
+}
+function showKasten(id) {
+  const kasten = KEMAS_KAESTEN.find(x => x.id === id);
+  if (!kasten) { return; }
+  if (state.view !== 'kemas') { setSidebarSection('kemas', true); }
+  setView('kemas', { kastenId: id });
+  const main = $('main-content');
+  const scroll = main.scrollTop;
+  const s = kemasStats(kasten);
+  const positions = kemasPositions(kasten);
+  const sections = kasten.laden.map(lade => {
+    const list = positions.filter(p => p.lade === lade);
+    const missing = list.filter(p => !p.ok).length;
+    const late = list.filter(p => p.info.level === 'late').length;
+    const key = `kemas_${lade.nr}`;
+    const open = state.ladeOpen[key] !== false;
+    return '<div class="lade-section">' +
+      `<div class="lade-header" ${act('toggleLade', { key })}>` +
+      `<span class="lade-label">Lade</span><span class="lade-num">${esc(lade.nr)}</span>` +
+      `<span class="lade-name">${esc(lade.name)}</span>` +
+      `<span class="lade-count">${list.length} Positionen` +
+      (missing > 0 ? ` · <span class="text-danger">${missing} fehlend</span>` : '') +
+      (late > 0 ? ` · <span class="text-danger">⏰ ${late} überfällig</span>` : '') + '</span></div>' +
+      `<div id="${domId('lsec', key)}"${open ? '' : ' class="hidden"'}>` +
+      '<table class="tool-table"><thead><tr><th>Status</th><th>Lade</th><th>Bezeichnung</th><th>Nächste Prüfung</th></tr></thead>' +
+      `<tbody>${list.map(kemasRowHtml).join('')}</tbody></table></div></div>`;
+  }).join('');
+  main.innerHTML =
+    `<div class="wagen-title"><h1>Kemas <span>${esc(kasten.id)}</span>` +
+    `<div class="kasten-sub">${esc(kasten.titel)}</div>` +
+    `<div class="kasten-loc"><span class="loc-pill">📍 Standort: ${esc(kasten.standort)}</span></div></h1>` +
+    progressHtml(s.ok, s.total, { extra: s.late > 0 ? `<span class="pr-badge pr-late">⏰ ${s.late} Prüfung(en) überfällig</span>` : '' }) +
+    `</div>${kemasBanner()}${sections}`;
+  main.scrollTop = scroll;
+  setActiveNav(domId('nav-k', id));
+}
+function kemasToggle(nr, i, checked) {
+  kemasUpdate(nr, i, s => {
+    s.ok = checked;
+    if (checked) { delete s.note; }
+  });
+  kemasRefresh();
+}
+function kemasSetPruef(nr, i, value) {
+  kemasUpdate(nr, i, s => { if (value) { s.pruef = value; } else { delete s.pruef; } });
+  kemasRefresh();
+}
+function kemasPruefDone(nr, i) {
+  ensureUser(() => {
+    const item = kemasFindItem(nr, i);
+    if (!item) { return; }
+    const iv = item.iv || KEMAS_INTERVALL_MONATE;
+    const next = kemasPlusMonths(iv);
+    const user = getCurrentUser();
+    const today = kemasIsoOffset(0);
+    const msg = `Prüfung für "${item.bez}" wirklich durchgeführt?\n\n` +
+      `Prüfer: ${user}\nPrüfdatum: ${kemasFmt(today)}\nNächster Termin: ${kemasFmt(next)} (in ${iv} Monaten)`;
+    if (!confirm(msg)) { return; }
+    kemasUpdate(nr, i, s => { s.last = today; s.by = user; s.pruef = next; });
+    kemasRefresh();
+  });
+}
+function kemasNote(nr, i) {
+  openNoteModal({
+    id: 'kemas-note-modal',
+    headline: `Lade <strong>${esc(nr)}</strong>`,
+    placeholder: 'z. B. Brille #2 zerkratzt, Ersatz bestellt',
+    current: kemasEntry(nr, i).note || '',
+    onSave: text => {
+      kemasUpdate(nr, i, s => { if (text) { s.note = text; } else { delete s.note; } });
+      kemasRefresh();
+    }
+  });
+}
+/* ── 12. EVENTS & START ───────────────────────────────────────────── */
+const ACTIONS = {
+  openUserModal: () => openUserModal(),
+  resetDemo: () => resetDemo(),
+  showHome: () => showHome(),
+  showGlobal: () => showGlobal(),
+  showKosten: () => showKosten(),
+  toggleSidebar: el => setSidebarSection(el.dataset.section, !state.sidebar[el.dataset.section]),
+  showWagen: el => showWagen(el.dataset.id),
+  showKasten: el => showKasten(el.dataset.id),
+  showKemasHome: () => showKemasHome(),
+  setKostenJahr: el => { state.kostenJahr = Number(el.dataset.jahr); showKosten(); },
+  resetEintrag: el => resetEintrag(el.dataset.id),
+  resetWagen: el => resetWagenKosten(el.dataset.id, Number(el.dataset.jahr)),
+  resetAlles: el => resetAlleKosten(Number(el.dataset.jahr)),
+  applyFilter: el => { state.filter = el.dataset.filter; renderWagenView(state.wagenId); },
+  toggleEditMode: () => toggleEditMode(),
+  toggleLade: el => toggleLade(el.dataset.key),
+  toggleBestellt: el => toggleBestellt(el.dataset.w, el.dataset.a),
+  openNotiz: el => openNotiz(el.dataset.w, el.dataset.a),
+  addTool: el => addTool(Number(el.dataset.lade)),
+  deleteTool: el => deleteTool(Number(el.dataset.lade), el.dataset.a),
+  openWagenModal: () => openWagenModal(),
+  deleteWagen: el => deleteWagen(el.dataset.id),
+  kemasReset: () => kemasReset(),
+  kemasPruefDone: el => kemasPruefDone(el.dataset.nr, Number(el.dataset.i)),
+  kemasNote: el => kemasNote(el.dataset.nr, Number(el.dataset.i))
+};
+const CHANGES = {
+  toggleTool: el => onToggleTool(el),
+  kemasToggle: el => kemasToggle(el.dataset.nr, Number(el.dataset.i), el.checked),
+  kemasSetPruef: el => kemasSetPruef(el.dataset.nr, Number(el.dataset.i), el.value)
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el) { return; }
+  const handler = ACTIONS[el.dataset.action];
+  if (handler) { handler(el, e); }
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-change]');
+  if (!el) { return; }
+  const handler = CHANGES[el.dataset.change];
+  if (handler) { handler(el, e); }
+});
+$('sidebar-search').addEventListener('input', e => filterSidebar(e.target.value));
+$('kemas-search').addEventListener('input', e => filterKemasSidebar(e.target.value));
+document.querySelectorAll('img[data-hide-on-error]').forEach(img => {
+  const hide = () => { img.style.display = 'none'; };
+  img.addEventListener('error', hide);
+  if (img.complete && img.naturalWidth === 0) { hide(); }
+});
+
+/* ── 13. HANDY: Tabellen-Beschriftung & Menü ──────────────────────── */
+function labelMobileToolTables() {
+  document.querySelectorAll('.tool-table').forEach(table => {
+    const labels = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach(row => {
+      if (row.classList.contains('add-row')) { return; }
+      [...row.children].forEach((cell, index) => {
+        if (labels[index]) { cell.setAttribute('data-label', labels[index]); }
+      });
+    });
+  });
+}
+new MutationObserver(() => labelMobileToolTables())
+  .observe($('main-content'), { childList: true, subtree: true });
+
+const mobileSidebar = document.querySelector('.sidebar');
+const mobileMenuButton = document.querySelector('.sidebar-header');
+mobileMenuButton.setAttribute('role', 'button');
+mobileMenuButton.setAttribute('tabindex', '0');
+mobileMenuButton.setAttribute('aria-label', 'Navigation öffnen oder schließen');
+function toggleMobileMenu() {
+  if (window.innerWidth <= 800) { mobileSidebar.classList.toggle('mobile-open'); }
+}
+mobileMenuButton.addEventListener('click', toggleMobileMenu);
+mobileMenuButton.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMobileMenu(); }
+});
+mobileSidebar.addEventListener('click', e => {
+  if (window.innerWidth <= 800 && e.target.closest('.wagen-item[data-action]')) {
+    mobileSidebar.classList.remove('mobile-open');
+    window.scrollTo(0, 0);
+  }
+});
+
+function init() {
+  const saved = loadData();
+  if (saved) {
+    state.status = saved.status || {};
+    state.preise = saved.preise || {};
+    state.bestellungen = saved.bestellungen || [];
+    state.customTools = saved.customTools || [];
+    state.customWagen = saved.customWagen || [];
+  } else {
+    seedDemoData();
+    saveData();
+  }
+  buildSidebar();
+  buildKemasSidebar();
+  updateHeaderStats();
+  updateUserPill();
+  if (!getCurrentUser()) { setTimeout(() => openUserModal(), 400); }
+  showHome();
+}
+init();
+labelMobileToolTables();
+</script>
+</body>
+</html>
